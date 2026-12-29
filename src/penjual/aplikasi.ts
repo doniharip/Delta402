@@ -21,6 +21,10 @@ export interface OpsiPenjual {
   demo?: boolean;
 }
 
+/** Urutan celah dan perubahan ringkasan tidak dianggap sebagai data baru. */
+export const penentuBaru = (d: Laporan): string[] =>
+  d.celah.map((c) => [c.id, c.library, c.versi_kamu, c.tingkat, c.perbaikan].join("|")).sort();
+
 export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCelahTiruan } {
   const sumber = new SumberCelahTiruan();
   const daftar = new PenyimpanDaftar(join(opsi.folderData, "daftar.json"), (id) => celah.lupakan(id));
@@ -37,8 +41,7 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
     ambilData: laporanUntuk,
     tiap: opsi.tiap,
     basiSetelah: opsi.basiSetelah,
-    hitungDari: (d) =>
-      d.celah.map((c) => [c.id, c.library, c.versi_kamu, c.tingkat, c.perbaikan].join("|")).sort(),
+    hitungDari: penentuBaru,
     simpanan: join(opsi.folderData, "versi.json"),
     saatGagal: (e) => console.warn("Pengambilan data gagal:", e instanceof Error ? e.message : e),
   });

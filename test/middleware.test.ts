@@ -92,6 +92,15 @@ test("hanya jam yang berubah: tetap 304", async (t) => {
   assert.equal((await minta(s.alamat, { "If-None-Match": etag! })).status, 304);
 });
 
+test("urutan kolom yang berubah: tetap 304", async (t) => {
+  const s = await siapkan(t, { hitungDari: (d) => d });
+  s.dunia.data = { usd_idr: 16000, jam: 1 };
+  const { etag } = (await beli(s.alamat)).header;
+  s.dunia.data = { jam: 1, usd_idr: 16000 };
+  s.dunia.waktu += 100;
+  assert.equal((await minta(s.alamat, { "If-None-Match": etag! })).status, 304);
+});
+
 test("data berubah: 402 tanpa bocoran, lalu 200 dengan tanda baru", async (t) => {
   const s = await siapkan(t);
   const lama = (await beli(s.alamat)).header.etag!;

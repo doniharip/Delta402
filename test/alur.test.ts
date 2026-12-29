@@ -7,8 +7,8 @@ import { Agen, daftarkan, keUsdc, type Catatan, type OpsiAgen } from "../src/age
 import { bacaPackageLock } from "../src/agen/package-lock.ts";
 import { buatDasbor } from "../src/dasbor/aplikasi.ts";
 import { USDC } from "../src/pengaturan.ts";
-import { buatPenjual } from "../src/penjual/aplikasi.ts";
-import { LIBRARY_CONTOH } from "../src/penjual/celah.ts";
+import { buatPenjual, penentuBaru } from "../src/penjual/aplikasi.ts";
+import { buatLaporan, LIBRARY_CONTOH, SumberCelahTiruan } from "../src/penjual/celah.ts";
 import { FacilitatorSimulasi } from "../src/penjual/facilitator-simulasi.ts";
 import { folderSementara, JARINGAN, minta, nyalakan, PENJUAL, RAHASIA } from "./bantuan.ts";
 
@@ -55,6 +55,17 @@ test("celah di library lain tidak ditagih", async (t) => {
   s.sumber.munculkan("lain");
   await lewat(5);
   assert.equal((await a.cek()).jenis, "tetap");
+});
+
+test("urutan celah tidak menentukan data baru", () => {
+  const sumber = new SumberCelahTiruan();
+  for (let i = 0; i < 3; i++) sumber.munculkan();
+  const library = Object.entries(LIBRARY_CONTOH);
+  const maju = buatLaporan(library, sumber.ambil());
+  const mundur = buatLaporan(library, sumber.ambil().toReversed());
+  assert.equal(maju.celah.length, 3);
+  assert.notDeepEqual(maju, mundur);
+  assert.deepEqual(penentuBaru(maju), penentuBaru(mundur));
 });
 
 test("agen x402 biasa membayar setiap kali", async (t) => {
