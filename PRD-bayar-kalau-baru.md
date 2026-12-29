@@ -1,12 +1,17 @@
-# PRD: Bayar Kalau Baru (nama sementara)
+# PRD: Delta402 (bayar kalau baru)
 
 | | |
 |---|---|
-| Status | Draf, belum ada kode projek (baru uji kecil, lihat bagian 5) |
-| Versi | 0.2 |
-| Tanggal | 28 Desember 2026 |
+| Status | Tahap 1 dan 2 berjalan dalam mode simulasi. Tahap 0 (pembayaran asli di testnet) belum selesai |
+| Versi | 0.3 |
+| Tanggal | 29 Desember 2026 |
 | Prioritas | 1. Middleware, 2. API dan agen contoh, 3. Dashboard pembanding |
 | Lingkungan | Base Sepolia, USDC testnet, tanpa uang asli |
+
+**Perubahan dari versi 0.2** (menyesuaikan dengan kode)
+- Data diambil saat ada yang mengecek, paling sering sekali per `tiap`, bukan dengan jadwal tetap. Daftar yang tidak dipantau tidak membebani server.
+- Kode acak di dalam tanda dibuat per kunci, bukan satu untuk seluruh file (A4).
+- Tanda tangan pembayaran yang hasilnya tidak pasti tetap dihitung ke batas belanja agen.
 
 **Perubahan dari versi 0.1**
 - Contoh utama diganti dari kurs ke **pemantauan celah keamanan library**. Produknya tetap middleware.
@@ -114,6 +119,12 @@ Penghematan bergantung pada seberapa jarang datanya berubah. Kalau data berubah 
 
 Semua uji dilakukan di komputer lokal dengan Express 5.3.0. **Belum pernah ada pembayaran sungguhan di testnet.**
 
+**Uji otomatis** (`npm test`) memakai `@x402/express` 2.35.0 asli dan facilitator simulasi yang memeriksa tanda tangan. Seluruh daftar wajib tahap 1 di bagian 14 sudah tercakup dan lulus.
+
+**Facilitator asli** (`x402.org`) sudah dihubungi dengan dompet kosong. Pembayarannya ditolak dengan alasan saldo tidak cukup, jadi yang belum terbukti adalah penagihan dengan saldo sungguhan.
+
+Uji 1 dan 2 di bawah dilakukan sebelum kodenya ditulis.
+
 **Uji 1**, dengan `@x402/express` 2.35.0 dan facilitator tiruan yang selalu setuju:
 
 | Keadaan | Jawaban | Ditagih? |
@@ -147,7 +158,7 @@ Contoh pemakaian yang dituju. Nama fungsi masih bisa berubah.
 const celah = bayarKalauBaru({
   rahasia: process.env.RAHASIA_TANDA,
   kunci: (req) => req.params.id,            // versi dihitung terpisah per kunci
-  ambilData: laporanUntukDaftar,            // (kunci) => data, dipanggil berkala
+  ambilData: laporanUntukDaftar,            // (kunci) => data, paling sering sekali per `tiap`
   tiap: "10m",
   basiSetelah: "30m",
   hitungDari: (d) => d.celah.map((c) => [c.id, c.tingkat, c.perbaikan]).sort(),
@@ -224,7 +235,7 @@ Dua agen berdampingan, yang satu memakai x402 biasa dan yang satu memakai middle
 
 | Kode | Aturan |
 |---|---|
-| A4 | Tanda dibuat dengan HMAC memakai rahasia server, dari **kunci, nomor versi, dan kode acak penyimpanan**. Bukan hash polos dari data (T1). Kode acak dibuat ulang kalau file versi hilang, supaya nomor versi lama tidak terpakai lagi. |
+| A4 | Tanda dibuat dengan HMAC memakai rahasia server, dari **kunci, nomor versi, dan kode acak milik kunci itu**. Bukan hash polos dari data (T1). Kode acak dibuat ulang kalau catatan versinya hilang, supaya nomor versi lama tidak terpakai lagi. |
 | A5 | Jawaban `402` tidak memuat tanda versi baru maupun petunjuk isi data baru. |
 | A6 | Hanya satu tanda diterima per request. Daftar tanda, `*`, tanda palsu, dan tanda milik kunci lain dianggap tidak punya tanda, sehingga dijawab `402`. |
 | A7 | `W/"T1"` dianggap sama dengan `"T1"`, karena sebagian proxy mengubah tanda ke bentuk itu. |
@@ -347,7 +358,7 @@ Dari 522 projek di arsip yang menyebut x402 atau HTTP 402, pencarian kata kunci 
 
 | Tahap | Isi | Selesai jika |
 |---|---|---|
-| 0. Bukti awal | Satu endpoint x402 biasa dan skrip pembayar | Satu pembayaran asli berhasil di Base Sepolia |
+| 0. Bukti awal (**menunggu dompet berisi USDC testnet**) | Satu endpoint x402 dan agen pembayar | Satu pembayaran asli berhasil di Base Sepolia |
 | 1. Inti | Middleware, API celah keamanan, agen skrip | Bayar pertama berhasil, pengecekan berikutnya `304` tanpa transaksi baru, dan semua uji wajib di bagian 14 lulus |
 | 2. Demo | Dashboard dua agen, tombol "munculkan celah baru" | Selisih biaya terlihat dalam 2 menit |
 | 3. Tambahan | Ambang bertingkat, lalu struk bertanda tangan | Uji ambang lulus. Dua struk berurutan dengan isi sama terdeteksi |
@@ -427,4 +438,4 @@ Uji tanda dijalankan dengan **HTTP mentah**, bukan hanya `fetch`, karena `fetch`
 | K1 | Hackathon dan track mana yang dituju? | Tentukan dulu, karena memengaruhi jaringan yang dipakai |
 | K2 | Perlu mengecek pola pemantauan di data publik Base? | Ya, sebelum menyusun pitch. Tidak menghalangi tahap 0 dan 1 |
 | K3 | Berapa lama tanda berlaku? | Sampai versinya berubah. Aman, karena tanda lama otomatis mati |
-| K4 | Nama projek | Belum ada |
+| K4 | Nama projek | Delta402 |

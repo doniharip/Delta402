@@ -90,7 +90,16 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
   app.get("/pantau/:id", celah.kirim);
 
   if (opsi.demo) {
-    app.get("/biasa/:id", (req, res) => void res.json(laporanUntuk(String(req.params.id))));
+    app.get("/biasa/:id", (req, res) => {
+      let laporan: Laporan;
+      try {
+        laporan = laporanUntuk(String(req.params.id));
+      } catch {
+        res.status(503).json({ error: "Sumber data tidak bisa dihubungi." });
+        return;
+      }
+      res.json(laporan);
+    });
     app.post("/demo/celah-baru", express.json(), (req, res) => {
       const library: unknown = req.body?.library;
       res.json(sumber.munculkan(typeof library === "string" ? library : undefined));
