@@ -10,6 +10,7 @@ export interface OpsiDasbor {
   akun: PrivateKeyAccount;
   jaringan: `eip155:${number}`;
   token: string;
+  batasHarga: bigint;
   batasHarian: bigint;
   mode: Mode;
   jeda?: number;
@@ -48,6 +49,7 @@ export function buatDasbor(opsi: OpsiDasbor): { app: Express; berhenti: () => vo
         akun: opsi.akun,
         jaringan: opsi.jaringan,
         token: opsi.token,
+        batasHarga: opsi.batasHarga,
         batasHarian: opsi.batasHarian,
         pakaiLabel,
       }),
@@ -131,6 +133,7 @@ export function buatDasbor(opsi: OpsiDasbor): { app: Express; berhenti: () => vo
       berjalan,
       sumberRusak,
       jeda,
+      batasHarga: keUsdc(opsi.batasHarga),
       batasHarian: keUsdc(opsi.batasHarian),
       dompet: opsi.akun.address,
       library: LIBRARY_CONTOH,

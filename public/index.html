@@ -67,7 +67,7 @@ function gambarAgen(id, a) {
 
 function gambar() {
   $("#mode").textContent = status.mode === "testnet"
-    ? `Mode testnet: USDC uji coba di Base Sepolia. Dompet agen ${status.dompet}. Batas ${status.batasHarian} USDC per agen.`
+    ? `Mode testnet: USDC uji coba di Base Sepolia. Dompet agen ${status.dompet}. Batas ${status.batasHarga} USDC per pembelian dan ${status.batasHarian} USDC per hari untuk tiap agen.`
     : "Mode simulasi: tanda tangan pembayaran diperiksa, tetapi tidak ada uang atau transaksi blockchain.";
   $("#jalan").textContent = status.berjalan ? "Berhenti" : "Mulai";
   $("#jalan").dataset.aksi = status.berjalan ? "berhenti" : "mulai";

@@ -212,7 +212,7 @@ ulangi berkala:
 ```
 
 - Memakai dompet khusus testnet dengan saldo kecil.
-- Punya batas belanja harian, misalnya 0,10 USDC.
+- Punya batas harga per pembelian (bawaan 0,01 USDC) dan batas belanja harian (0,10 USDC di testnet). Keduanya diperiksa sebelum tanda tangan dibuat.
 - Tidak pernah menampilkan "aman" saat mendapat `503`.
 
 AI, misalnya untuk membuat pull request perbaikan, hanya dikerjakan setelah tahap 2 selesai.
@@ -410,6 +410,7 @@ Kalau waktunya kurang, **tahap 0 sampai 2 sudah cukup untuk didemokan**.
 | File versi hilang | Tanda lama dijawab `402` |
 | Data berubah tepat di antara `402` dan pembayaran | Pembeli menerima versi terbaru, ditagih sekali |
 | Batas belanja agen tercapai | Agen berhenti membayar dan memberi tahu pengguna |
+| Penjual menaikkan harga di atas batas per pembelian | Agen menolak dan tidak menandatangani apa pun |
 
 Uji tanda dijalankan dengan **HTTP mentah**, bukan hanya `fetch`, karena `fetch` bawaan Node bisa menyembunyikan bug `304`.
 

@@ -14,18 +14,18 @@ import { folderSementara, JARINGAN, minta, nyalakan, PENJUAL, RAHASIA } from "./
 
 const lewat = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-async function siapkan(t: TestContext, demo = true) {
+async function siapkan(t: TestContext, demo = true, harga?: string) {
   const facilitator = new FacilitatorSimulasi(JARINGAN);
   const { app, sumber } = buatPenjual({
     facilitator, jaringan: JARINGAN, dompet: PENJUAL, rahasia: RAHASIA,
-    folderData: folderSementara(t), tiap: 1, basiSetelah: 40, demo,
+    folderData: folderSementara(t), tiap: 1, basiSetelah: 40, demo, harga,
   });
   const url = await nyalakan(t, app);
   const id = await daftarkan(url, LIBRARY_CONTOH);
   const agen = (ubah: Partial<OpsiAgen> = {}) =>
     new Agen({
       alamat: `${url}/pantau/${id}`, akun: privateKeyToAccount(generatePrivateKey()),
-      jaringan: JARINGAN, token: USDC, batasHarian: 1_000_000n, ...ubah,
+      jaringan: JARINGAN, token: USDC, batasHarga: 10_000n, batasHarian: 1_000_000n, ...ubah,
     });
   return { facilitator, sumber, url, id, agen };
 }
@@ -86,6 +86,17 @@ test("batas belanja menghentikan pembayaran, dan kembali terbuka besok", async (
   assert.equal(s.facilitator.tagihan.length, 1);
   kini = new Date("2026-12-30T10:00:00Z");
   assert.equal((await a.cek()).jenis, "dibeli");
+});
+
+test("agen menolak harga di atas batas per pembelian tanpa menandatangani", async (t) => {
+  const s = await siapkan(t, true, "$0.010001");
+  const a = s.agen();
+  const h = await a.cek();
+  assert.ok(h.jenis === "batas");
+  assert.match(h.pesan, /0\.010001 USDC/);
+  assert.equal(a.catatan.tertahan, "0");
+  assert.equal(s.facilitator.tagihan.length, 0);
+  assert.equal((await s.agen({ batasHarga: 10_001n }).cek()).jenis, "dibeli");
 });
 
 test("agen menolak token yang tidak dikenal", async (t) => {
@@ -170,7 +181,7 @@ test("dashboard: dua agen berjalan, selisih biaya terlihat, situs lain ditolak",
   const s = await siapkan(t);
   const d = buatDasbor({
     penjual: s.url, akun: privateKeyToAccount(generatePrivateKey()), jaringan: JARINGAN,
-    token: USDC, batasHarian: 1_000_000n, mode: "simulasi", jeda: 20,
+    token: USDC, batasHarga: 10_000n, batasHarian: 1_000_000n, mode: "simulasi", jeda: 20,
   });
   t.after(d.berhenti);
   const url = await nyalakan(t, d.app);

@@ -41,10 +41,16 @@ export function kunciAgen(mode: Mode): Hex {
   throw new Error("KUNCI_AGEN di .env belum benar. Jalankan `npm run dompet` untuk membuatnya.");
 }
 
-/** Batas belanja harian per agen, dalam satuan terkecil USDC (6 angka desimal). */
-export function batasHarian(mode: Mode): bigint {
-  const teks = env("BATAS_HARIAN") ?? (mode === "testnet" ? "0.10" : "5");
-  if (!/^\d+(\.\d{1,6})?$/.test(teks)) throw new Error("BATAS_HARIAN harus angka, misalnya 0.10.");
+/** Batas belanja harian per agen, dalam satuan terkecil USDC. */
+export const batasHarian = (mode: Mode) => bacaUsdc("BATAS_HARIAN", mode === "testnet" ? "0.10" : "5");
+
+/** Harga tertinggi untuk satu pembelian, dalam satuan terkecil USDC. */
+export const batasHarga = () => bacaUsdc("BATAS_HARGA", "0.01");
+
+/** Mengubah "0.10" menjadi 100000n, karena USDC punya 6 angka desimal. */
+function bacaUsdc(nama: string, bawaan: string): bigint {
+  const teks = env(nama) ?? bawaan;
+  if (!/^\d+(\.\d{1,6})?$/.test(teks)) throw new Error(`${nama} harus angka, misalnya 0.10.`);
   const [utuh, pecahan = ""] = teks.split(".");
   return BigInt(utuh + pecahan.padEnd(6, "0"));
 }

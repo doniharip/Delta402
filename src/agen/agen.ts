@@ -27,6 +27,8 @@ export interface OpsiAgen {
   jaringan: `eip155:${number}`;
   /** Satu-satunya token yang boleh dipakai membayar. */
   token: string;
+  /** Harga tertinggi untuk satu pembelian, dalam satuan terkecil USDC. */
+  batasHarga: bigint;
   batasHarian: bigint;
   /** false meniru agen x402 biasa, yang tidak mengirim label sama sekali. */
   pakaiLabel?: boolean;
@@ -114,6 +116,9 @@ export class Agen {
 
   #periksa(token: string, harga: bigint): string | undefined {
     if (token.toLowerCase() !== this.#opsi.token.toLowerCase()) return "Penjual meminta token yang tidak dikenal.";
+    if (harga > this.#opsi.batasHarga) {
+      return `Penjual meminta ${keUsdc(harga)} USDC, di atas batas ${keUsdc(this.#opsi.batasHarga)} USDC per pembelian. Tidak dibayar.`;
+    }
     if (this.catatan.hari !== this.#hariIni()) {
       this.#ubah({ hari: this.#hariIni(), dibayar: "0", tertahan: "0" });
     }

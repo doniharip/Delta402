@@ -53,6 +53,8 @@ npm run agen -- --lock path/ke/package-lock.json --tiap 1h
 
 Tambahkan `--sekali` untuk mengecek satu kali saja.
 
+Agen menolak membayar lebih dari `BATAS_HARGA` per pembelian (bawaan 0,01 USDC) dan `BATAS_HARIAN` per hari. Naikkan `BATAS_HARGA` di `.env` kalau harga penjualnya memang lebih tinggi.
+
 ## Mode testnet
 
 Memakai USDC uji coba di Base Sepolia.

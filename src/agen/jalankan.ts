@@ -6,7 +6,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { keMilidetik } from "../middleware/bayar-kalau-baru.ts";
 import { bacaJson, tulisJson } from "../middleware/simpanan.ts";
 import {
-  bacaMode, batasHarian, FOLDER_DATA, JARINGAN, kunciAgen, PORT_PENJUAL, USDC,
+  bacaMode, batasHarga, batasHarian, FOLDER_DATA, JARINGAN, kunciAgen, PORT_PENJUAL, USDC,
 } from "../pengaturan.ts";
 import { Agen, daftarkan, keUsdc, type Catatan, type Hasil } from "./agen.ts";
 import { bacaPackageLock } from "./package-lock.ts";
@@ -48,6 +48,7 @@ const agen = new Agen({
   akun: privateKeyToAccount(kunciAgen(mode)),
   jaringan: JARINGAN,
   token: USDC,
+  batasHarga: batasHarga(),
   batasHarian: batasHarian(mode),
   catatan,
   simpan: (c) => tulisJson(path, { sidik, id, catatan: c } satisfies Tersimpan),
