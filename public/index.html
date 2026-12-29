@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delta402</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .kolom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  section { border: 1px solid #999; padding: 12px 16px; min-width: 0; }
+  button { font: inherit; padding: 6px 12px; margin: 0 4px 8px 0; }
+  .biaya { font-size: 32px; font-variant-numeric: tabular-nums; }
+  .catatan { height: 220px; overflow: auto; padding-left: 0; list-style: none; font-size: 14px; border-top: 1px solid #ccc; }
+  code { overflow-wrap: anywhere; }
+  #pesan { color: #a00000; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1>Delta402</h1>
+<p>Cek sepuasnya. Bayar hanya kalau ada yang baru.</p>
+<p id="mode"></p>
+<div>
+  <button id="jalan" data-aksi="mulai">Mulai</button>
+  <button data-aksi="celah">Munculkan celah baru</button>
+  <button data-aksi="lain">Munculkan celah di library lain</button>
+  <button id="sumber" data-aksi="sumber">Matikan sumber data</button>
+</div>
+<p id="pesan" role="status"></p>
+<div class="kolom">
+  <section id="biasa"><h2>x402 biasa</h2><div class="isi">Belum dimulai.</div><ul class="catatan" tabindex="0" aria-label="Catatan x402 biasa"></ul></section>
+  <section id="delta"><h2>Delta402</h2><div class="isi">Belum dimulai.</div><ul class="catatan" tabindex="0" aria-label="Catatan Delta402"></ul></section>
+</div>
+<h2>Laporan yang dimiliki agen Delta402</h2>
+<p>Data celah di halaman ini tiruan, hanya untuk demo.</p>
+<ul id="laporan"></ul>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let status = {};
+
+const el = (tag, teks) => Object.assign(document.createElement(tag), { textContent: teks });
+
+function gambarAgen(id, a) {
+  if (!a) return;
+  const biaya = el("div", `${a.biaya} USDC`);
+  biaya.className = "biaya";
+  const isi = [biaya, el("p", `${a.cek} kali cek, ${a.bayar} kali bayar, ${a.gratis} kali gratis`)];
+  if (Number(a.tertahan) > 0) isi.push(el("p", `Belum pasti ditagih: ${a.tertahan} USDC`));
+  if (id === "delta" && a.label) {
+    const p = el("p", "Label terakhir: ");
+    p.append(el("code", a.label.slice(0, 17) + "…"));
+    isi.push(p);
+  }
+  $(`#${id} .isi`).replaceChildren(...isi);
+  $(`#${id} .catatan`).replaceChildren(...a.kejadian.map((k) => {
+    const li = el("li", `${k.jam}  ${k.pesan}`);
+    if (status.mode === "testnet" && /^0x[0-9a-f]{64}$/i.test(k.transaksi ?? "")) {
+      const tautan = el("a", "lihat transaksi");
+      tautan.href = `https://sepolia.basescan.org/tx/${k.transaksi}`;
+      tautan.target = "_blank";
+      tautan.rel = "noopener";
+      li.append(" ", tautan);
+    }
+    return li;
+  }));
+}
+
+function gambar() {
+  $("#mode").textContent = status.mode === "testnet"
+    ? `Mode testnet: USDC uji coba di Base Sepolia. Dompet agen ${status.dompet}. Batas ${status.batasHarian} USDC per agen.`
+    : "Mode simulasi: tanda tangan pembayaran diperiksa, tetapi tidak ada uang atau transaksi blockchain.";
+  $("#jalan").textContent = status.berjalan ? "Berhenti" : "Mulai";
+  $("#jalan").dataset.aksi = status.berjalan ? "berhenti" : "mulai";
+  $("#sumber").textContent = status.sumberRusak ? "Nyalakan sumber data" : "Matikan sumber data";
+  gambarAgen("biasa", status.biasa);
+  gambarAgen("delta", status.delta);
+  const laporan = status.delta?.laporan;
+  $("#laporan").replaceChildren(...(!laporan ? [el("li", "Belum ada laporan.")]
+    : laporan.celah.length === 0 ? [el("li", "Tidak ada celah yang cocok.")]
+    : laporan.celah.map((c) => el("li", `[${c.tingkat}] ${c.library} ${c.versi_kamu}: ${c.ringkasan} Saran: ${c.perbaikan} (${c.id})`))));
+}
+
+async function muat() {
+  try {
+    status = await (await fetch("/api/status")).json();
+    gambar();
+    if ($("#pesan").dataset.putus) { $("#pesan").textContent = ""; delete $("#pesan").dataset.putus; }
+  } catch {
+    $("#pesan").textContent = "Server tidak bisa dihubungi.";
+    $("#pesan").dataset.putus = "1";
+  }
+}
+
+const AKSI = {
+  mulai: ["mulai"],
+  berhenti: ["berhenti"],
+  celah: ["celah-baru"],
+  lain: ["celah-baru", { lain: true }],
+  sumber: ["sumber"],
+};
+
+document.addEventListener("click", async (e) => {
+  const tombol = e.target.closest("button[data-aksi]");
+  if (!tombol) return;
+  let [jalur, badan = {}] = AKSI[tombol.dataset.aksi];
+  if (jalur === "sumber") badan = { rusak: !status.sumberRusak };
+  tombol.disabled = true;
+  try {
+    const res = await fetch(`/api/${jalur}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Delta402": "1" },
+      body: JSON.stringify(badan),
+    });
+    const hasil = await res.json();
+    $("#pesan").textContent = !res.ok ? hasil.error
+      : hasil.id ? `Celah ${hasil.id} di ${hasil.library} dimunculkan.` : "";
+  } catch {
+    $("#pesan").textContent = "Server tidak bisa dihubungi.";
+  } finally {
+    tombol.disabled = false;
+    muat();
+  }
+});
+
+muat();
+setInterval(muat, 1000);
+</script>
+</body>
+</html>
