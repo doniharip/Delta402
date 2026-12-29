@@ -57,11 +57,11 @@ export class FacilitatorSimulasi implements FacilitatorClient {
     const tolak = (invalidReason: string) => ({ isValid: false, invalidReason, payer: a.from });
     const kini = BigInt(Math.floor(Date.now() / 1000));
 
-    if (syarat.network !== this.#jaringan) return tolak("jaringan_salah");
-    if (a.to.toLowerCase() !== syarat.payTo.toLowerCase()) return tolak("penerima_salah");
-    if (BigInt(a.value) !== BigInt(syarat.amount)) return tolak("jumlah_salah");
-    if (kini < BigInt(a.validAfter) || kini >= BigInt(a.validBefore)) return tolak("kedaluwarsa");
-    if (this.#nonceTerpakai.has(a.nonce)) return tolak("sudah_dipakai");
+    if (syarat.network !== this.#jaringan) return tolak("wrong_network");
+    if (a.to.toLowerCase() !== syarat.payTo.toLowerCase()) return tolak("wrong_recipient");
+    if (BigInt(a.value) !== BigInt(syarat.amount)) return tolak("wrong_amount");
+    if (kini < BigInt(a.validAfter) || kini >= BigInt(a.validBefore)) return tolak("expired");
+    if (this.#nonceTerpakai.has(a.nonce)) return tolak("already_used");
 
     const sah = await verifyTypedData({
       address: a.from,
@@ -83,14 +83,14 @@ export class FacilitatorSimulasi implements FacilitatorClient {
       },
       signature,
     });
-    return sah ? { isValid: true, payer: a.from } : tolak("tanda_tangan_salah");
+    return sah ? { isValid: true, payer: a.from } : tolak("wrong_signature");
   };
 
   settle: FacilitatorClient["settle"] = async (pembayaran, syarat) => {
     const { authorization: a } = pembayaran.payload as unknown as IsiPembayaran;
     const cek = await this.verify(pembayaran, syarat);
     if (this.gagalkanTagihan || !cek.isValid || this.#nonceTerpakai.has(a.nonce)) {
-      const errorReason = cek.invalidReason ?? "tagihan_gagal";
+      const errorReason = cek.invalidReason ?? "charge_failed";
       return { success: false, errorReason, transaction: "", network: this.#jaringan };
     }
     this.#nonceTerpakai.add(a.nonce);

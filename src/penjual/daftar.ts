@@ -18,20 +18,20 @@ export class MasukanSalah extends Error {}
 /** Menerima { "lodash": "4.17.20" } atau { "lodash": ["4.17.20", "3.10.1"] }. */
 export function periksaLibrary(masukan: unknown): Library[] {
   if (masukan === null || typeof masukan !== "object" || Array.isArray(masukan)) {
-    throw new MasukanSalah('Kirim objek berisi nama dan versi, misalnya {"lodash":"4.17.20"}.');
+    throw new MasukanSalah('Send an object of names and versions, for example {"lodash":"4.17.20"}.');
   }
   const hasil: Library[] = [];
   for (const [nama, nilai] of Object.entries(masukan)) {
-    if (!/^(@[\w.~-]+\/)?[\w.~-]{1,214}$/.test(nama)) throw new MasukanSalah("Ada nama library yang tidak valid.");
+    if (!/^(@[\w.~-]+\/)?[\w.~-]{1,214}$/.test(nama)) throw new MasukanSalah("One of the library names is invalid.");
     for (const versi of new Set(Array.isArray(nilai) ? nilai : [nilai])) {
       if (typeof versi !== "string" || !semver.valid(versi)) {
-        throw new MasukanSalah(`Versi untuk ${nama} tidak valid.`);
+        throw new MasukanSalah(`The version for ${nama} is invalid.`);
       }
       hasil.push([nama, versi]);
-      if (hasil.length > MAKS_LIBRARY) throw new MasukanSalah(`Maksimal ${MAKS_LIBRARY} library per daftar.`);
+      if (hasil.length > MAKS_LIBRARY) throw new MasukanSalah(`At most ${MAKS_LIBRARY} libraries per list.`);
     }
   }
-  if (hasil.length === 0) throw new MasukanSalah("Daftar library kosong.");
+  if (hasil.length === 0) throw new MasukanSalah("The library list is empty.");
   return hasil;
 }
 

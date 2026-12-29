@@ -54,23 +54,23 @@ const agen = new Agen({
   simpan: (c) => tulisJson(path, { sidik, id, catatan: c } satisfies Tersimpan),
 });
 
-console.log(`Memantau ${Object.keys(library).length} library dari ${arg.lock} (mode ${mode}).`);
+console.log(`Watching ${Object.keys(library).length} libraries from ${arg.lock} (mode: ${mode}).`);
 for (;;) {
   const hasil = await agen.cek();
-  console.log(`[${new Date().toLocaleTimeString("id-ID")}] ${jelaskan(hasil)}`);
+  console.log(`[${new Date().toLocaleTimeString("en-GB")}] ${jelaskan(hasil)}`);
   if (hasil.jenis === "gagal") process.exitCode = 1;
   if (arg.sekali) break;
   await tunggu(jeda);
 }
 
 function jelaskan(h: Hasil): string {
-  if (h.jenis === "tetap") return "Belum ada yang baru. Gratis.";
-  if (h.jenis === "belum-pasti") return `PERINGATAN: ${h.pesan} Jangan anggap aman.`;
-  if (h.jenis !== "dibeli") return `PERINGATAN: ${h.pesan}`;
-  const kepala = `Laporan baru, dibayar ${keUsdc(h.harga)} USDC (${h.transaksi || "tanpa bukti"}).`;
-  if (h.laporan.celah.length === 0) return `${kepala} Tidak ada celah yang cocok.`;
+  if (h.jenis === "tetap") return "Nothing new. Free.";
+  if (h.jenis === "belum-pasti") return `WARNING: ${h.pesan} Don't assume you are safe.`;
+  if (h.jenis !== "dibeli") return `WARNING: ${h.pesan}`;
+  const kepala = `New report, paid ${keUsdc(h.harga)} USDC (${h.transaksi || "no receipt"}).`;
+  if (h.laporan.celah.length === 0) return `${kepala} No matching vulnerabilities.`;
   const isi = h.laporan.celah.map(
-    (c) => `  - [${c.tingkat}] ${c.library} ${c.versi_kamu}: ${c.ringkasan} Saran: ${c.perbaikan} (${c.id})`,
+    (c) => `  - [${c.tingkat}] ${c.library} ${c.versi_kamu}: ${c.ringkasan} Fix: ${c.perbaikan} (${c.id})`,
   );
   return [kepala, ...isi].join("\n");
 }

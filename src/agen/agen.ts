@@ -94,13 +94,13 @@ export class Agen {
       return { jenis: "tetap", laporan };
     }
     if (res.status === 503) {
-      return { jenis: "belum-pasti", pesan: "Penjual belum bisa memastikan data terbaru." };
+      return { jenis: "belum-pasti", pesan: "The seller can't confirm the latest data yet." };
     }
     if (res.status === 402) {
-      return { jenis: "gagal", pesan: `Pembayaran ditolak: ${alasanDitolak(res, isi)}` };
+      return { jenis: "gagal", pesan: `Payment rejected: ${alasanDitolak(res, isi)}` };
     }
     if (res.status !== 200 || isi === "") {
-      return { jenis: "gagal", pesan: `Jawaban tidak sesuai (status ${res.status}).` };
+      return { jenis: "gagal", pesan: `Unexpected answer (status ${res.status}).` };
     }
 
     let baru: Laporan;
@@ -108,22 +108,22 @@ export class Agen {
       baru = JSON.parse(isi) as Laporan;
       if (!Array.isArray(baru.celah)) throw new Error();
     } catch {
-      return { jenis: "gagal", pesan: "Isi laporan tidak bisa dibaca." };
+      return { jenis: "gagal", pesan: "The report can't be read." };
     }
     this.#ubah({ label: res.headers.get("etag") ?? undefined, laporan: baru });
     return { jenis: "dibeli", laporan: baru, harga: bukti?.harga ?? 0n, transaksi: bukti?.transaksi ?? "" };
   }
 
   #periksa(token: string, harga: bigint): string | undefined {
-    if (token.toLowerCase() !== this.#opsi.token.toLowerCase()) return "Penjual meminta token yang tidak dikenal.";
+    if (token.toLowerCase() !== this.#opsi.token.toLowerCase()) return "The seller asked for an unknown token.";
     if (harga > this.#opsi.batasHarga) {
-      return `Penjual meminta ${keUsdc(harga)} USDC, di atas batas ${keUsdc(this.#opsi.batasHarga)} USDC per pembelian. Tidak dibayar.`;
+      return `The seller asked for ${keUsdc(harga)} USDC, above the limit of ${keUsdc(this.#opsi.batasHarga)} USDC per purchase. Not paid.`;
     }
     if (this.catatan.hari !== this.#hariIni()) {
       this.#ubah({ hari: this.#hariIni(), dibayar: "0", tertahan: "0" });
     }
     const terpakai = BigInt(this.catatan.dibayar) + BigInt(this.catatan.tertahan);
-    if (terpakai + harga > this.#opsi.batasHarian) return "Batas belanja harian tercapai.";
+    if (terpakai + harga > this.#opsi.batasHarian) return "Daily spending limit reached.";
     return undefined;
   }
 
@@ -164,7 +164,7 @@ function alasanDitolak(res: Response, isi: string): string {
       if (typeof json.error === "string") return json.error;
     } catch {}
   }
-  return "alasan tidak diberikan";
+  return "no reason given";
 }
 
 /** Mendaftarkan library ke penjual (gratis), mengembalikan ID daftar. */
@@ -177,7 +177,7 @@ export async function daftarkan(penjual: string, library: Record<string, string 
   });
   const isi = (await res.json().catch(() => ({}))) as { id?: unknown; error?: unknown };
   if (!res.ok || typeof isi.id !== "string") {
-    throw new Error(`Pendaftaran gagal: ${String(isi.error ?? `status ${res.status}`)}`);
+    throw new Error(`Registration failed: ${String(isi.error ?? `status ${res.status}`)}`);
   }
   return isi.id;
 }

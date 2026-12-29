@@ -67,11 +67,11 @@ export function buatDasbor(opsi: OpsiDasbor): { app: Express; berhenti: () => vo
     if (h.jenis === "dibeli") p.bayar++;
     if (h.jenis === "tetap") p.gratis++;
     const pesan =
-      h.jenis === "tetap" ? "304, belum ada yang baru, gratis"
-      : h.jenis === "dibeli" ? `200, bayar ${keUsdc(h.harga)} USDC`
+      h.jenis === "tetap" ? "304, nothing new, free"
+      : h.jenis === "dibeli" ? `200, paid ${keUsdc(h.harga)} USDC`
       : h.pesan;
     p.kejadian.unshift({
-      jam: new Date().toLocaleTimeString("id-ID"),
+      jam: new Date().toLocaleTimeString("en-GB"),
       jenis: h.jenis,
       pesan,
       ...(h.jenis === "dibeli" ? { transaksi: h.transaksi } : {}),
@@ -99,7 +99,7 @@ export function buatDasbor(opsi: OpsiDasbor): { app: Express; berhenti: () => vo
       body: JSON.stringify(badan),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) throw new Error(`Penjual menjawab ${res.status}.`);
+    if (!res.ok) throw new Error(`The seller answered with status ${res.status}.`);
     return res.json();
   }
 
@@ -121,7 +121,7 @@ export function buatDasbor(opsi: OpsiDasbor): { app: Express; berhenti: () => vo
     // Header khusus ini tidak bisa dikirim situs lain tanpa izin, jadi mereka tidak bisa
     // menyuruh agen berbelanja lewat browser pengguna.
     if (req.method === "POST" && req.get("X-Delta402") !== "1") {
-      res.status(403).json({ error: "Permintaan ditolak." });
+      res.status(403).json({ error: "Request refused." });
       return;
     }
     next();
@@ -169,7 +169,7 @@ export function buatDasbor(opsi: OpsiDasbor): { app: Express; berhenti: () => vo
 
   const tanganiError: ErrorRequestHandler = (error, _req, res, _next) => {
     console.error(error);
-    res.status(502).json({ error: error instanceof Error ? error.message : "Terjadi kesalahan." });
+    res.status(502).json({ error: error instanceof Error ? error.message : "Something went wrong." });
   };
   app.use(tanganiError);
 

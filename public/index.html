@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delta402</title>
-<meta name="description" content="Middleware Express untuk API berbayar x402. Cek sepuasnya, bayar saat ada yang baru.">
+<meta name="description" content="Express middleware for paid x402 APIs. Check as often as you like, pay when something is new.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cg fill='%23111'%3E%3Ccircle cx='9' cy='3' r='2.4'/%3E%3Ccircle cx='6' cy='9' r='2.4'/%3E%3Ccircle cx='12' cy='9' r='2.4'/%3E%3Ccircle cx='3' cy='15' r='2.4'/%3E%3Ccircle cx='9' cy='15' r='2.4'/%3E%3Ccircle cx='15' cy='15' r='2.4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,24 +16,24 @@
 
 <section class="hero">
   <canvas id="dots" aria-hidden="true"></canvas>
-  <nav aria-label="Utama">
+  <nav aria-label="Main">
     <a class="merek" href="#">
       <svg width="16" height="16" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="9" cy="3" r="2.4"/><circle cx="6" cy="9" r="2.4"/><circle cx="12" cy="9" r="2.4"/><circle cx="3" cy="15" r="2.4"/><circle cx="9" cy="15" r="2.4"/><circle cx="15" cy="15" r="2.4"/></svg>
       Delta402
     </a>
-    <a class="tautan" href="#cara">Cara kerja</a>
+    <a class="tautan" href="#cara">How it works</a>
     <a class="tautan" href="#demo">Demo</a>
-    <a class="tautan" href="#laporan">Laporan</a>
-    <a class="pil" href="#pasang">Pasang di API</a>
+    <a class="tautan" href="#laporan">Report</a>
+    <a class="pil" href="#pasang">Add to your API</a>
   </nav>
   <div class="copy">
-    <h1><span>Cek sepuasnya.</span> Bayar saat ada yang baru.</h1>
-    <p>Delta402 dipasang di depan x402, supaya API hanya menagih kalau datanya berubah.</p>
-    <div class="cta"><button class="pil" id="mulai-demo" type="button">Mulai demo</button></div>
-    <button class="pil polos" id="animasi" type="button">Matikan animasi</button>
+    <h1><span>Check all you want.</span> Pay when something is new.</h1>
+    <p>Delta402 sits in front of x402, so your API only charges when its data has changed.</p>
+    <div class="cta"><button class="pil" id="mulai-demo" type="button">Start demo</button></div>
+    <button class="pil polos" id="animasi" type="button">Turn off animation</button>
   </div>
   <div class="logos">
-    <span class="label">Dibangun dengan</span>
+    <span class="label">Built with</span>
     <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1a9 9 0 110 18 9 9 0 010-18zm0 3a6 6 0 100 12 6 6 0 000-12zm0 3a3 3 0 110 6 3 3 0 010-6z"/></svg>x402</span>
     <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l9 4-9 4-9-4zm-9 8l9 4 9-4v3l-9 4-9-4zm0 5l9 4 9-4v2l-9 4-9-4z"/></svg>Express</span>
     <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 5q4.5-3 9 0t9 0v3q-4.5 3-9 0t-9 0zm0 7q4.5-3 9 0t9 0v3q-4.5 3-9 0t-9 0z"/></svg>Base Sepolia</span>
@@ -43,87 +43,87 @@
 
 <main>
   <section class="bagian" id="cara">
-    <h2><span>Satu gerbang di depan x402.</span> Data lama berhenti di sana.</h2>
+    <h2><span>One gate in front of x402.</span> Old data stops there.</h2>
     <div class="baris-tombol">
-      <div class="pilihan" role="group" aria-label="Pilih keadaan">
-        <button class="pil garis" type="button" data-adegan="tetap" aria-pressed="true">Data tetap</button>
-        <button class="pil garis" type="button" data-adegan="baru" aria-pressed="false">Data baru</button>
-        <button class="pil garis" type="button" data-adegan="mati" aria-pressed="false">Sumber mati</button>
+      <div class="pilihan" role="group" aria-label="Choose a scenario">
+        <button class="pil garis" type="button" data-adegan="baru" aria-pressed="true">New data</button>
+        <button class="pil garis" type="button" data-adegan="tetap" aria-pressed="false">Same data</button>
+        <button class="pil garis" type="button" data-adegan="mati" aria-pressed="false">Source down</button>
       </div>
     </div>
     <canvas id="alur" aria-hidden="true"></canvas>
-    <div class="nama-stasiun" aria-hidden="true"><span>Agen</span><span>Gerbang Delta402</span><span>x402</span><span>API</span></div>
+    <div class="nama-stasiun" aria-hidden="true"><span>Agent</span><span>Delta402 gate</span><span>x402</span><span>API</span></div>
     <div class="adegan" id="adegan"></div>
   </section>
 
   <section class="bagian" id="demo">
-    <h2><span>x402 biasa menagih tiap kali.</span> Delta402 menunggu perubahan.</h2>
+    <h2><span>Plain x402 charges every time.</span> Delta402 waits for a change.</h2>
     <p class="keterangan" id="mode"></p>
     <div class="baris-tombol">
-      <div class="cta"><button class="pil" id="jalan" type="button" data-aksi="mulai">Mulai</button></div>
-      <button class="pil garis" type="button" data-aksi="celah">Munculkan celah baru</button>
-      <button class="pil garis" type="button" data-aksi="lain">Munculkan celah di library lain</button>
-      <button class="pil garis" type="button" id="sumber" data-aksi="sumber">Matikan sumber data</button>
+      <div class="cta"><button class="pil" id="jalan" type="button" data-aksi="mulai">Start</button></div>
+      <button class="pil garis" type="button" data-aksi="celah">Add a new vulnerability</button>
+      <button class="pil garis" type="button" data-aksi="lain">Add one in another library</button>
+      <button class="pil garis" type="button" id="sumber" data-aksi="sumber">Turn off data source</button>
     </div>
     <p id="pesan" role="status"></p>
 
     <div class="banding">
       <article id="biasa">
-        <h3>x402 biasa</h3>
+        <h3>Plain x402</h3>
         <canvas class="angka" aria-hidden="true"></canvas>
         <p class="isi"></p>
         <canvas class="lajur" aria-hidden="true"></canvas>
-        <div class="nama-stasiun" aria-hidden="true"><span>Agen</span><span>x402</span><span>API</span></div>
+        <div class="nama-stasiun" aria-hidden="true"><span>Agent</span><span>x402</span><span>API</span></div>
         <div class="riwayat" aria-hidden="true"></div>
-        <ul class="catatan" tabindex="0" aria-label="Catatan x402 biasa"></ul>
+        <ul class="catatan" tabindex="0" aria-label="Plain x402 log"></ul>
       </article>
       <article id="delta">
         <h3>Delta402</h3>
         <canvas class="angka" aria-hidden="true"></canvas>
         <p class="isi"></p>
         <canvas class="lajur" aria-hidden="true"></canvas>
-        <div class="nama-stasiun" aria-hidden="true"><span>Agen</span><span>Gerbang</span><span>x402</span><span>API</span></div>
+        <div class="nama-stasiun" aria-hidden="true"><span>Agent</span><span>Gate</span><span>x402</span><span>API</span></div>
         <div class="riwayat" aria-hidden="true"></div>
-        <ul class="catatan" tabindex="0" aria-label="Catatan Delta402"></ul>
+        <ul class="catatan" tabindex="0" aria-label="Delta402 log"></ul>
       </article>
     </div>
-    <p class="legenda"><i class="titik bayar"></i>bayar <i class="titik gratis"></i>gratis <i class="titik gagal"></i>gagal atau ditahan</p>
+    <p class="legenda"><i class="titik bayar"></i>paid <i class="titik gratis"></i>free <i class="titik gagal"></i>failed or on hold</p>
     <p class="selisih" id="selisih"></p>
   </section>
 
   <section class="bagian" id="laporan">
-    <h2><span>Yang dibeli agen.</span> Laporan celah terakhir.</h2>
-    <p class="keterangan">Agen contoh memantau <span id="library">library miliknya</span>. Data celah di halaman ini tiruan, hanya untuk demo.</p>
+    <h2><span>What the agent bought.</span> Latest vulnerability report.</h2>
+    <p class="keterangan">The sample agent watches <span id="library">its own libraries</span>. The vulnerabilities on this page are made up for the demo.</p>
     <ul id="daftar-laporan"></ul>
   </section>
 
   <section class="bagian" id="pasang">
-    <h2><span>Tiga langkah di Express.</span> Pembeli tidak memasang apa pun.</h2>
+    <h2><span>Three steps in Express.</span> Buyers install nothing.</h2>
     <div class="kode">
-      <button class="pil terang" type="button" id="salin">Salin kode</button>
-      <pre tabindex="0" aria-label="Contoh kode pemasangan"><code>import { bayarKalauBaru } from "./src/middleware/index.ts";
+      <button class="pil terang" type="button" id="salin">Copy code</button>
+      <pre tabindex="0" aria-label="Installation code example"><code>import { bayarKalauBaru } from "./src/middleware/index.ts";
 
-const harga = bayarKalauBaru({
-  rahasia: process.env.RAHASIA_TANDA!,      <b>// minimal 32 karakter acak</b>
-  kunci: (req) =&gt; String(req.params.id),    <b>// versi dihitung per produk</b>
-  ambilData: (id) =&gt; ambilHargaProduk(id),
-  hitungDari: (d) =&gt; d.harga,               <b>// hanya ini yang menentukan "baru"</b>
-  tiap: "10m",
-  basiSetelah: "30m",
-  simpanan: "data/versi.json",
+const price = bayarKalauBaru({
+  rahasia: process.env.LABEL_SECRET!,       <b>// secret, at least 32 random characters</b>
+  kunci: (req) =&gt; String(req.params.id),    <b>// key: versions are tracked per product</b>
+  ambilData: (id) =&gt; getProductPrice(id),   <b>// how to fetch the data</b>
+  hitungDari: (d) =&gt; d.price,               <b>// only this decides what counts as "new"</b>
+  tiap: "10m",                              <b>// refresh at most this often</b>
+  basiSetelah: "30m",                       <b>// answer 503 when data is older than this</b>
+  simpanan: "data/versions.json",           <b>// where versions are saved</b>
 });
 
-app.get("/harga/:id", harga.gerbang);       <b>// 1. jawab 304 kalau belum berubah</b>
-app.use(paymentMiddleware(rute, server));   <b>// 2. x402 biasa</b>
-app.get("/harga/:id", harga.kirim);         <b>// 3. kirim data dan label baru</b></code></pre>
+app.get("/price/:id", price.gerbang);       <b>// 1. gate: answer 304 if nothing changed</b>
+app.use(paymentMiddleware(routes, server)); <b>// 2. plain x402</b>
+app.get("/price/:id", price.kirim);         <b>// 3. send the data and its new label</b></code></pre>
     </div>
-    <p class="keterangan">Urutan ketiga langkah itu wajib. Tanpa langkah 2, data terkirim gratis.</p>
+    <p class="keterangan">Keep the three steps in this order. Without step 2, the data goes out for free.</p>
   </section>
 </main>
 
 <footer>
   <canvas id="tanda" role="img" aria-label="Delta402"></canvas>
-  <p>Cek sepuasnya. Bayar saat ada yang baru.</p>
+  <p>Check all you want. Pay when something is new.</p>
 </footer>
 </body>
 </html>

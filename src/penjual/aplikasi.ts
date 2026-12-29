@@ -55,7 +55,7 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
       limit,
       standardHeaders: "draft-8",
       legacyHeaders: false,
-      message: { error: "Terlalu banyak permintaan. Coba lagi nanti." },
+      message: { error: "Too many requests. Try again later." },
     });
   app.use(["/pantau", "/biasa"], batas(60_000, 300));
 
@@ -66,7 +66,7 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
   // Daftar yang tidak ada dijawab 404 lebih dulu, supaya tidak ada yang membayar untuk itu.
   app.get(["/pantau/:id", "/biasa/:id"], (req, res, next) => {
     if (daftar.ambil(String(req.params.id))) next();
-    else res.status(404).json({ error: "Daftar tidak ditemukan. Daftarkan library lagi." });
+    else res.status(404).json({ error: "List not found. Register your libraries again." });
   });
 
   const jual = (description: string) => ({
@@ -98,7 +98,7 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
       try {
         laporan = laporanUntuk(String(req.params.id));
       } catch {
-        res.status(503).json({ error: "Sumber data tidak bisa dihubungi." });
+        res.status(503).json({ error: "The data source can't be reached." });
         return;
       }
       res.json(laporan);
@@ -119,9 +119,9 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
     if (status >= 500) console.error(error);
     const pesan =
       error instanceof MasukanSalah ? error.message
-      : status === 413 ? "Daftar library terlalu besar."
-      : status < 500 ? "Permintaan tidak valid."
-      : "Server sedang bermasalah.";
+      : status === 413 ? "The library list is too large."
+      : status < 500 ? "Invalid request."
+      : "The server ran into a problem.";
     res.status(status).json({ error: pesan });
   };
   app.use(tanganiError);

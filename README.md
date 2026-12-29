@@ -16,7 +16,7 @@ npm install
 npm run demo
 ```
 
-Buka http://127.0.0.1:4022, lalu tekan **Mulai demo**. Kalau halamannya diam, tekan **Nyalakan animasi**: bawaannya mengikuti setelan animasi komputer. Bawaannya mode simulasi: tanda tangan pembayaran diperiksa, tetapi tidak ada uang atau transaksi blockchain. Data celah keamanannya tiruan.
+Buka http://127.0.0.1:4022, lalu tekan **Start demo**. Kalau halamannya diam, tekan **Turn on animation**: bawaannya mengikuti setelan animasi komputer. Bawaannya mode simulasi: tanda tangan pembayaran diperiksa, tetapi tidak ada uang atau transaksi blockchain. Data celah keamanannya tiruan.
 
 ## Memasang di API sendiri
 

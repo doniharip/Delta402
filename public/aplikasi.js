@@ -10,28 +10,28 @@ tangan($("#dots"));
 // ---------- Cara kerja ----------
 
 const ADEGAN = {
-  tetap: [
-    { dari: "agen", ke: "gerbang", teks: "GET", judul: "GET", isi: "Agen bertanya sambil membawa label dari pembelian terakhir." },
-    { dari: "gerbang", ke: "gerbang", teks: "=", judul: "Label sama", isi: "Gerbang membandingkan label itu dengan versi data sekarang." },
-    { dari: "gerbang", ke: "agen", teks: "304", judul: "304", isi: "Belum ada yang baru. Jawabannya kosong dan gratis, x402 tidak tersentuh." },
-  ],
   baru: [
-    { dari: "agen", ke: "gerbang", teks: "GET", judul: "GET", isi: "Agen bertanya dengan label yang sama seperti sebelumnya." },
-    { dari: "gerbang", ke: "x402", teks: "≠", buka: true, judul: "Label beda", isi: "Datanya sudah berubah, jadi gerbang terbuka dan x402 mengambil alih." },
-    { dari: "x402", ke: "agen", teks: "402", buka: true, judul: "402", isi: "x402 menyebutkan harga. Belum ada uang yang berpindah." },
-    { dari: "agen", ke: "x402", teks: "BAYAR", uang: true, buka: true, judul: "Bayar", isi: "Agen mengirim ulang permintaan dengan tanda tangan pembayaran." },
-    { dari: "api", ke: "agen", teks: "200", buka: true, judul: "200", isi: "Agen menerima data baru beserta label baru untuk cek berikutnya." },
+    { dari: "agen", ke: "gerbang", teks: "GET", judul: "GET", isi: "The agent asks, carrying the label from its last purchase." },
+    { dari: "gerbang", ke: "x402", teks: "≠", buka: true, judul: "Label differs", isi: "The data has changed, so the gate opens and x402 takes over." },
+    { dari: "x402", ke: "agen", teks: "402", buka: true, judul: "402", isi: "x402 states the price. No money has moved yet." },
+    { dari: "agen", ke: "x402", teks: "PAY", uang: true, buka: true, judul: "Pay", isi: "The agent sends the request again with a signed payment." },
+    { dari: "api", ke: "agen", teks: "200", buka: true, judul: "200", isi: "The agent gets the new data, plus a new label for its next check." },
+  ],
+  tetap: [
+    { dari: "agen", ke: "gerbang", teks: "GET", judul: "GET", isi: "The agent asks again, carrying the label it just received." },
+    { dari: "gerbang", ke: "gerbang", teks: "=", judul: "Label matches", isi: "The gate compares that label with the current version of the data." },
+    { dari: "gerbang", ke: "agen", teks: "304", judul: "304", isi: "Nothing is new. The answer is empty and free, and x402 is never reached." },
   ],
   mati: [
-    { dari: "agen", ke: "gerbang", teks: "GET", judul: "GET", isi: "Agen bertanya seperti biasa." },
-    { dari: "gerbang", ke: "gerbang", teks: "!", judul: "Data basi", isi: "Sumber data mati terlalu lama, jadi gerbang tidak bisa memastikan versinya." },
-    { dari: "gerbang", ke: "agen", teks: "503", judul: "503", isi: "Agen diminta mencoba lagi nanti. Tidak ada tagihan untuk data lama." },
+    { dari: "agen", ke: "gerbang", teks: "GET", judul: "GET", isi: "The agent asks as usual." },
+    { dari: "gerbang", ke: "gerbang", teks: "!", judul: "Stale data", isi: "The data source has been down too long, so the gate can't confirm the version." },
+    { dari: "gerbang", ke: "agen", teks: "503", judul: "503", isi: "The agent is told to try again later. It is not charged for old data." },
   ],
 };
 const POSISI = { agen: 0, gerbang: 0.36, x402: 0.68, api: 1 };
 const alur = new Alur($("#alur"), POSISI, $("#cara .nama-stasiun"));
 let dipilih = false;
-let adeganAktif = "tetap";
+let adeganAktif = "baru";
 
 $("#adegan").replaceChildren(...Object.entries(ADEGAN).map(([nama, langkah]) => {
   const ol = el("ol");
@@ -68,7 +68,7 @@ function putar(nama) {
 }
 
 function aturTombolAnimasi() {
-  $("#animasi").textContent = gerak.mati ? "Nyalakan animasi" : "Matikan animasi";
+  $("#animasi").textContent = gerak.mati ? "Turn on animation" : "Turn off animation";
 }
 $("#animasi").addEventListener("click", () => gerak.atur(gerak.mati));
 gerak.saatBerubah(() => {
@@ -108,7 +108,7 @@ function langkahKejadian(id, jenis) {
   if (jenis !== "dibeli") return [...tagih, { dari: "agen", ke: "agen", teks: "!" }];
   return [
     ...tagih,
-    { dari: "agen", ke: "x402", teks: "BAYAR", uang: true, buka: true },
+    { dari: "agen", ke: "x402", teks: "PAY", uang: true, buka: true },
     { dari: "api", ke: "agen", teks: "200", buka: true },
   ];
 }
@@ -117,7 +117,7 @@ function barisCatatan(k) {
   const li = el("li", "", golongan(k.jenis));
   li.append(el("time", k.jam), el("span", k.pesan));
   if (status.mode === "testnet" && /^0x[0-9a-f]{64}$/i.test(k.transaksi ?? "")) {
-    const tautan = el("a", "lihat transaksi");
+    const tautan = el("a", "view transaction");
     tautan.href = `https://sepolia.basescan.org/tx/${k.transaksi}`;
     tautan.target = "_blank";
     tautan.rel = "noopener";
@@ -129,14 +129,14 @@ function barisCatatan(k) {
 function gambarAgen(id, a) {
   const p = papan[id];
   const isi = $(`#${id} .isi`);
-  if (!a) { isi.textContent = "Belum dimulai."; return; }
+  if (!a) { isi.textContent = "Not started yet."; return; }
 
   if (a.biaya !== p.biaya) {
     p.angka.tulis(a.biaya, p.biaya !== null && Number(a.biaya) > 0);
     p.biaya = a.biaya;
   }
-  const teks = [`${a.biaya} USDC terpakai. ${a.cek} kali cek, ${a.bayar} kali bayar, ${a.gratis} kali gratis.`];
-  if (Number(a.tertahan) > 0) teks.push(`Belum pasti ditagih: ${a.tertahan} USDC.`);
+  const teks = [`${a.biaya} USDC spent. Checks: ${a.cek}, paid: ${a.bayar}, free: ${a.gratis}.`];
+  if (Number(a.tertahan) > 0) teks.push(`Charge not confirmed: ${a.tertahan} USDC.`);
   isi.textContent = teks.join(" ");
 
   if (a.cek === p.cek) return;
@@ -158,11 +158,11 @@ function gambarSelisih() {
   const { biasa, delta } = status;
   const beda = biasa && delta ? Math.round((Number(biasa.biaya) - Number(delta.biaya)) * 1e6) / 1e6 : 0;
   $("#selisih").textContent = beda > 0
-    ? `Setelah ${delta.cek} kali cek, Delta402 lebih hemat ${beda} USDC untuk laporan yang sama.`
-    : "Biarkan berjalan beberapa detik untuk melihat selisih biayanya.";
+    ? `Delta402 has saved ${beda} USDC on the same report. Checks so far: ${delta.cek}.`
+    : "Let it run for a few seconds to see the difference in cost.";
 }
 
-const TINGKAT = { sedang: 1, tinggi: 2, kritis: 3 };
+const TINGKAT = { medium: 1, high: 2, critical: 3 };
 let laporanTampil = null;
 let idTampil = new Set();
 
@@ -173,12 +173,12 @@ function gambarLaporan(laporan) {
   laporanTampil = kunci;
   const celah = laporan?.celah ?? [];
   $("#daftar-laporan").replaceChildren(...(celah.length === 0
-    ? [el("li", laporan ? "Tidak ada celah yang cocok. Tekan “Munculkan celah baru” di bagian demo." : "Belum ada laporan. Mulai demo supaya agen membeli laporan pertamanya.", "kosong")]
+    ? [el("li", laporan ? "No matching vulnerabilities. Press “Add a new vulnerability” in the demo section." : "No report yet. Start the demo so the agent buys its first one.", "kosong")]
     : [...celah].reverse().map((c) => {
       const li = el("li", "", !pertama && !idTampil.has(c.id) ? "masuk" : "");
       const tingkat = el("span", c.tingkat, "tingkat");
       tingkat.style.setProperty("--n", TINGKAT[c.tingkat] ?? 1);
-      li.append(tingkat, el("strong", `${c.library} ${c.versi_kamu}`), el("span", `${c.ringkasan} Saran: ${c.perbaikan}.`), el("small", c.id));
+      li.append(tingkat, el("strong", `${c.library} ${c.versi_kamu}`), el("span", `${c.ringkasan} Fix: ${c.perbaikan}.`), el("small", c.id));
       return li;
     })));
   idTampil = new Set(celah.map((c) => c.id));
@@ -186,11 +186,11 @@ function gambarLaporan(laporan) {
 
 function gambar() {
   $("#mode").textContent = status.mode === "testnet"
-    ? `Mode testnet: USDC uji coba di Base Sepolia. Dompet agen ${status.dompet}. Batas ${status.batasHarga} USDC per pembelian dan ${status.batasHarian} USDC per hari untuk tiap agen.`
-    : "Mode simulasi: tanda tangan pembayaran diperiksa, tetapi tidak ada uang atau transaksi blockchain.";
-  $("#jalan").textContent = status.berjalan ? "Berhenti" : "Mulai";
+    ? `Testnet mode: test USDC on Base Sepolia. Agent wallet ${status.dompet}. Each agent can spend up to ${status.batasHarga} USDC per purchase and ${status.batasHarian} USDC per day.`
+    : "Simulation mode: payment signatures are checked, but no money moves and nothing is sent to a blockchain.";
+  $("#jalan").textContent = status.berjalan ? "Stop" : "Start";
   $("#jalan").dataset.aksi = status.berjalan ? "berhenti" : "mulai";
-  $("#sumber").textContent = status.sumberRusak ? "Nyalakan sumber data" : "Matikan sumber data";
+  $("#sumber").textContent = status.sumberRusak ? "Turn on data source" : "Turn off data source";
   if (status.library) $("#library").textContent = Object.keys(status.library).join(", ");
   gambarAgen("biasa", status.biasa);
   gambarAgen("delta", status.delta);
@@ -205,7 +205,7 @@ async function muat() {
     if (!res.ok) throw new Error();
     status = await res.json();
   } catch {
-    pesan.textContent = "Server tidak bisa dihubungi.";
+    pesan.textContent = "Can't reach the server.";
     pesan.dataset.putus = "1";
     return;
   }
@@ -233,9 +233,9 @@ async function jalankan(aksi, tombol) {
     });
     const hasil = await res.json();
     $("#pesan").textContent = !res.ok ? hasil.error
-      : hasil.id ? `Celah ${hasil.id} di ${hasil.library} dimunculkan.` : "";
+      : hasil.id ? `Added vulnerability ${hasil.id} in ${hasil.library}.` : "";
   } catch {
-    $("#pesan").textContent = "Server tidak bisa dihubungi.";
+    $("#pesan").textContent = "Can't reach the server.";
   } finally {
     tombol.disabled = false;
     muat();
@@ -257,11 +257,11 @@ $("#salin").addEventListener("click", async (e) => {
   const tombol = e.currentTarget;
   try {
     await navigator.clipboard.writeText($(".kode code").textContent);
-    tombol.textContent = "Tersalin";
+    tombol.textContent = "Copied";
   } catch {
-    tombol.textContent = "Tidak bisa menyalin";
+    tombol.textContent = "Couldn't copy";
   }
-  setTimeout(() => (tombol.textContent = "Salin kode"), 1800);
+  setTimeout(() => (tombol.textContent = "Copy code"), 1800);
 });
 
 const tanda = new Tulisan($("#tanda"), { cols: 49, kursor: true });
