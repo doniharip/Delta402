@@ -1,0 +1,93 @@
+import semver from "semver";
+
+export type Tingkat = "sedang" | "tinggi" | "kritis";
+
+export interface Celah {
+  id: string;
+  library: string;
+  /** Versi yang terkena, dalam format semver. */
+  rentang: string;
+  tingkat: Tingkat;
+  ringkasan: string;
+  perbaikan: string;
+}
+
+/** [nama library, versi] */
+export type Library = [nama: string, versi: string];
+
+export interface Laporan {
+  data_tiruan: true;
+  jumlah_library: number;
+  celah: {
+    id: string;
+    library: string;
+    versi_kamu: string;
+    tingkat: Tingkat;
+    ringkasan: string;
+    perbaikan: string;
+  }[];
+}
+
+type Contoh = Pick<Celah, "library" | "rentang" | "tingkat" | "ringkasan" | "perbaikan">;
+
+const CONTOH: Contoh[] = [
+  { library: "lodash", rentang: "<4.17.21", tingkat: "tinggi", ringkasan: "Contoh: perintah bisa disisipkan lewat template.", perbaikan: "naikkan ke 4.17.21" },
+  { library: "express", rentang: "<4.19.2", tingkat: "sedang", ringkasan: "Contoh: pengalihan ke alamat luar.", perbaikan: "naikkan ke 4.19.2" },
+  { library: "axios", rentang: "<0.21.1", tingkat: "tinggi", ringkasan: "Contoh: permintaan bisa diarahkan ke server internal.", perbaikan: "naikkan ke 0.21.1" },
+  { library: "minimist", rentang: "<1.2.6", tingkat: "kritis", ringkasan: "Contoh: prototype pollution.", perbaikan: "naikkan ke 1.2.6" },
+];
+
+/** Library yang tidak dipakai agen contoh, untuk menunjukkan bahwa agen tidak ikut ditagih. */
+const CONTOH_LAIN: Contoh[] = [
+  { library: "contoh-library-lain", rentang: "*", tingkat: "tinggi", ringkasan: "Contoh: celah di library yang tidak kamu pakai.", perbaikan: "ganti library" },
+];
+
+/** Library yang dipakai agen contoh di dashboard. */
+export const LIBRARY_CONTOH: Record<string, string> = {
+  axios: "0.21.0",
+  express: "4.17.1",
+  lodash: "4.17.20",
+  minimist: "1.2.5",
+};
+
+/** Sumber data TIRUAN. Untuk data asli, ganti kelas ini dengan pengambil data dari OSV atau NVD. */
+export class SumberCelahTiruan {
+  rusak = false;
+  readonly #celah: Celah[] = [];
+  #berikutnya = 0;
+
+  ambil(): readonly Celah[] {
+    if (this.rusak) throw new Error("Sumber data celah sedang tidak bisa dihubungi.");
+    return this.#celah;
+  }
+
+  munculkan(library?: string): Celah {
+    const pilihan = library === "lain" ? CONTOH_LAIN : CONTOH;
+    const contoh: Contoh =
+      library && library !== "lain"
+        ? { library, rentang: "*", tingkat: "tinggi", ringkasan: "Contoh: celah buatan untuk demo.", perbaikan: "naikkan ke versi terbaru" }
+        : pilihan[this.#berikutnya % pilihan.length]!;
+    if (!library) this.#berikutnya++;
+    const nomor = String(this.#celah.length + 1).padStart(4, "0");
+    const celah = { id: `DEMO-${nomor}`, ...contoh };
+    this.#celah.push(celah);
+    return celah;
+  }
+}
+
+/** Hanya mengambil celah yang benar-benar mengenai versi di daftar. */
+export function buatLaporan(library: readonly Library[], semua: readonly Celah[]): Laporan {
+  const celah = semua.flatMap((c) =>
+    library
+      .filter(([n, v]) => n === c.library && semver.satisfies(v, c.rentang, { includePrerelease: true }))
+      .map(([, versi_kamu]) => ({
+        id: c.id,
+        library: c.library,
+        versi_kamu,
+        tingkat: c.tingkat,
+        ringkasan: c.ringkasan,
+        perbaikan: c.perbaikan,
+      })),
+  );
+  return { data_tiruan: true, jumlah_library: library.length, celah };
+}
