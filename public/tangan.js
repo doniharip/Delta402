@@ -42,7 +42,8 @@ export function tangan(canvas) {
 
   const ukur = (W) => {
     const H = canvas.clientHeight;
-    step = Math.max(5, W / 205);
+    // Di HP titiknya lebih rapat, supaya bentuk jari tetap terbaca.
+    step = Math.max(Math.min(5, W / 100), W / 205);
     rowStep = step * 2.05;
     cols = Math.ceil(W / step);
     rows = Math.ceil(H / rowStep);
@@ -56,16 +57,21 @@ export function tangan(canvas) {
 
   function isiBidang(f, kiri, kanan, t, W, H) {
     f.setTransform(1, 0, 0, 1, 0, 0);
+    f.globalCompositeOperation = "source-over";
     f.fillStyle = "#fff";
     f.fillRect(0, 0, cols, rows);
     const tegak = H > W, a = (2 * Math.PI * t) / LOOP;
     const hw = W * (tegak ? .66 : .53), hh = hw * RASIO, cy = H * (tegak ? .66 : .54);
+    // Kelebihan lebar digeser keluar layar, supaya ujung jari berhenti tepat sebelum tengah.
+    const keluar = hw - W * .485;
+    // Latar gambarnya putih. Tanpa ini, tangan yang digambar belakangan menutupi tangan pertama.
+    f.globalCompositeOperation = "multiply";
     for (const [gambar, sisiKiri] of [[kiri, true], [kanan, false]]) {
       const ph = sisiKiri ? 0 : Math.PI;
       const raih = (.035 * Math.sin(a + ph) + .012 * Math.sin(2 * a + 1.3 + ph)) * W;
       const skala = 1 + .07 * Math.sin(a + .9 + ph);
       const putar = (sisiKiri ? 1 : -1) * .045 * Math.sin(a + 2.1 + ph);
-      const x = sisiKiri ? raih - W * .045 : W - hw + W * .045 - raih;
+      const x = sisiKiri ? raih - keluar : W - hw + keluar - raih;
       const poros = sisiKiri ? 0 : W;
       f.setTransform(cols / W, 0, 0, rows / H, 0, 0);
       f.translate(poros, cy);
