@@ -81,10 +81,10 @@ Contoh: agen memantau celah keamanan untuk library yang dipakai sebuah projek.
 
 ```
 Agen                                Server penjual (middleware + x402)
- |-- POST /daftar {lodash: 4.17.20} ->|
+ |-- POST /register {lodash:4.17.20} ->|
  |<-- { id: "abc123" }, GRATIS -------|
  |
- |-- GET /pantau/abc123 ------------->| belum punya tanda
+ |-- GET /watch/abc123 -------------->| belum punya tanda
  |<-- 402, harga 0,01 USDC -----------|
  |-- GET + tanda tangan bayar ------->| cek, siapkan laporan, tagih
  |<-- 200, laporan awal, ETag "T1" ---|
@@ -152,43 +152,47 @@ Uji 1 dan 2 di bawah dilakukan sebelum kodenya ditulis.
 
 ### 6.1 Middleware (inti)
 
-Contoh pemakaian yang dituju. Nama fungsi masih bisa berubah.
+Contoh pemakaian. Nama fungsi dan opsinya berbahasa Inggris karena ini SDK untuk umum.
 
 ```js
-const celah = bayarKalauBaru({
-  rahasia: process.env.RAHASIA_TANDA,
-  kunci: (req) => req.params.id,            // versi dihitung terpisah per kunci
-  ambilData: laporanUntukDaftar,            // (kunci) => data, paling sering sekali per `tiap`
-  tiap: "10m",
-  basiSetelah: "30m",
-  hitungDari: (d) => d.celah.map((c) => [c.id, c.tingkat, c.perbaikan]).sort(),
+import { payOnChange } from "delta402/server";
+
+const celah = payOnChange({
+  secret: process.env.LABEL_SECRET,
+  key: (req) => req.params.id,              // versi dihitung terpisah per kunci
+  fetchData: laporanUntukDaftar,            // (kunci) => data, paling sering sekali per `refreshEvery`
+  refreshEvery: "10m",
+  staleAfter: "30m",
+  changeOn: (d) => d.vulnerabilities.map((c) => [c.id, c.severity, c.fix]).sort(),
 });
 
-app.get("/pantau/:id", celah.gerbang);      // 1. jawab 304 kalau belum berubah
+app.get("/watch/:id", celah.gate);          // 1. jawab 304 kalau belum berubah
 app.use(paymentMiddleware(rute, serverX402)); // 2. x402 biasa
-app.get("/pantau/:id", celah.kirim);        // 3. kirim data dan tanda baru
+app.get("/watch/:id", celah.send);          // 3. kirim data dan tanda baru
 ```
 
-Untuk data yang sama bagi semua orang, `kunci` tidak perlu diisi. Penjual lain cukup mengganti `ambilData`, misalnya `ambilHargaProduk` atau `ambilStokBarang`.
+Untuk data yang sama bagi semua orang, `key` tidak perlu diisi. Penjual lain cukup mengganti `fetchData`, misalnya `ambilHargaProduk` atau `ambilStokBarang`.
+
+Di hosting seperti Vercel, `stateless: true` menghitung tanda langsung dari isi data, jadi tidak ada yang disimpan. Bedanya dengan aturan versi: kalau data kembali ke nilai lama, pembeli yang masih memegang nilai itu mendapat `304`. Datanya memang benar, jadi tidak ditagih.
 
 ### 6.2 API contoh: celah keamanan
 
 | Endpoint | Bayar? | Kegunaan |
 |---|---|---|
-| `POST /daftar` | Gratis | Menyimpan daftar library dan versinya, mengembalikan ID acak |
-| `GET /pantau/:id` | Lewat middleware | Laporan celah yang mengenai daftar itu |
+| `POST /register` | Gratis | Menyimpan daftar library dan versinya, mengembalikan ID acak |
+| `GET /watch/:id` | Lewat middleware | Laporan celah yang mengenai daftar itu |
 
 Contoh isi laporan (data tiruan):
 
 ```json
 {
-  "celah": [
+  "vulnerabilities": [
     {
       "id": "DEMO-0001",
       "library": "lodash",
-      "versi_kamu": "4.17.20",
-      "tingkat": "tinggi",
-      "perbaikan": "naikkan ke 4.17.21"
+      "your_version": "4.17.20",
+      "severity": "high",
+      "fix": "upgrade to 4.17.21"
     }
   ]
 }
@@ -227,9 +231,9 @@ Dua agen berdampingan, yang satu memakai x402 biasa dan yang satu memakai middle
 
 | Kode | Aturan |
 |---|---|
-| A1 | "Baru" ditentukan hanya dari kolom yang dipilih penjual (`hitungDari`). Jam pengambilan dan ID request tidak ikut dihitung. |
+| A1 | "Baru" ditentukan hanya dari kolom yang dipilih penjual (`changeOn`). Jam pengambilan dan ID request tidak ikut dihitung. |
 | A2 | Setiap kunci punya nomor versi sendiri, yang naik satu setiap kali kolom itu berubah. Nomor versi dan sidik datanya disimpan, supaya perubahan saat server mati tetap terdeteksi. |
-| A3 | Urutan kolom objek dirapikan sebelum dihitung, supaya `{a,b}` dan `{b,a}` dianggap sama. Urutan isi larik dirapikan penjual di `hitungDari`. |
+| A3 | Urutan kolom objek dirapikan sebelum dihitung, supaya `{a,b}` dan `{b,a}` dianggap sama. Urutan isi larik dirapikan penjual di `changeOn`. |
 
 **Tanda (ETag)**
 
@@ -248,7 +252,7 @@ Dua agen berdampingan, yang satu memakai x402 biasa dan yang satu memakai middle
 |---|---|
 | A10 | Jawaban `304` tidak pernah ditagih. |
 | A11 | Kalau sumber data gagal dan tidak ada data yang masih segar, jawab `503` dan jangan menagih. |
-| A12 | Kalau data terakhir lebih tua dari `basiSetelah`, jawab `503`, **bukan** `304`. Di contoh celah keamanan, `304` yang salah membuat pengguna merasa aman padahal belum tentu. |
+| A12 | Kalau data terakhir lebih tua dari `staleAfter`, jawab `503`, **bukan** `304`. Di contoh celah keamanan, `304` yang salah membuat pengguna merasa aman padahal belum tentu. |
 | A13 | Gerbang dan pengirim memakai salinan data yang sama dalam satu request. |
 | A14 | Semua jawaban memakai `Cache-Control: private, no-store`, supaya data berbayar tidak disimpan dan dibagikan oleh perantara. |
 
@@ -404,7 +408,7 @@ Kalau waktunya kurang, **tahap 0 sampai 2 sudah cukup untuk didemokan**.
 | **Request di baris atas, setelah dibayar** | **`200` dengan isi lengkap, bukan `304` kosong** |
 | Menebak dengan hash polos dari semua nilai yang mungkin | Tidak ada yang mendapat `304` |
 | Sumber data gagal dan tidak ada data segar | `503`, tidak ditagih |
-| Data lebih tua dari `basiSetelah` | `503`, bukan `304` |
+| Data lebih tua dari `staleAfter` | `503`, bukan `304` |
 | Server dinyalakan ulang, data sama | Tanda lama masih dikenali |
 | Data berubah saat server mati | Tanda lama dijawab `402` |
 | File versi hilang | Tanda lama dijawab `402` |

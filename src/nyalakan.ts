@@ -7,7 +7,7 @@ export function nyalakan(app: Express, port: number): Promise<Server> {
     const server = app.listen(port, "127.0.0.1", (e?: Error) => {
       if (!e) return ok(server);
       const kode = (e as NodeJS.ErrnoException).code;
-      gagal(kode === "EADDRINUSE" ? new Error(`Port ${port} sedang dipakai program lain.`) : e);
+      gagal(kode === "EADDRINUSE" ? new Error(`Port ${port} is already in use by another program.`) : e);
     });
   });
 }

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import semver from "semver";
-import { bacaJson, tulisJson } from "../middleware/simpanan.ts";
+import { readJson, writeJson } from "../../sdk/src/storage.ts";
 import type { Library } from "./celah.ts";
 
 const MAKS_LIBRARY = 3_000;
@@ -44,13 +44,13 @@ export class PenyimpanDaftar {
   constructor(path: string, saatDihapus: (id: string) => void) {
     this.#path = path;
     this.#saatDihapus = saatDihapus;
-    const tersimpan = bacaJson(path);
+    const tersimpan = readJson(path);
     this.#isi = new Map(Array.isArray(tersimpan) ? (tersimpan as [string, Daftar][]) : []);
   }
 
   tambah(library: Library[]): string {
     this.#bersihkan();
-    if (this.#isi.size >= MAKS_DAFTAR) throw new Error("Penyimpanan daftar penuh.");
+    if (this.#isi.size >= MAKS_DAFTAR) throw new Error("The list storage is full.");
     const id = randomBytes(16).toString("hex");
     this.#isi.set(id, { library, dipakai: Date.now() });
     try {
@@ -85,6 +85,6 @@ export class PenyimpanDaftar {
   }
 
   #simpan(): void {
-    tulisJson(this.#path, [...this.#isi]);
+    writeJson(this.#path, [...this.#isi]);
   }
 }

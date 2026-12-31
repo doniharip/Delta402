@@ -94,7 +94,7 @@ export class FacilitatorSimulasi implements FacilitatorClient {
       return { success: false, errorReason, transaction: "", network: this.#jaringan };
     }
     this.#nonceTerpakai.add(a.nonce);
-    const transaksi = `simulasi-${randomBytes(6).toString("hex")}`;
+    const transaksi = `simulation-${randomBytes(6).toString("hex")}`;
     this.tagihan.push({ dari: a.from, jumlah: BigInt(a.value), transaksi });
     return { success: true, transaction: transaksi, network: this.#jaringan, payer: a.from };
   };

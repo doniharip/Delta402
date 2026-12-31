@@ -1,5 +1,6 @@
 import { Alur } from "./alur.js";
 import { tangan } from "./tangan.js";
+import { pasangSalin } from "./salin.js";
 import { gerak, Tulisan } from "./titik.js";
 
 const $ = (s) => document.querySelector(s);
@@ -97,15 +98,15 @@ const papan = Object.fromEntries(Object.entries(POSISI_LAJUR).map(([id, posisi])
   return [id, { angka, lajur: new Alur($(`#${id} .lajur`), posisi, $(`#${id} .nama-stasiun`)), cek: null, biaya: null, riwayat: [] }];
 }));
 
-const golongan = (jenis) => (jenis === "dibeli" ? "bayar" : jenis === "tetap" ? "gratis" : "gagal");
+const golongan = (jenis) => (jenis === "new" ? "bayar" : jenis === "unchanged" ? "gratis" : "gagal");
 
 function langkahKejadian(id, jenis) {
   const pintu = id === "delta" ? "gerbang" : "x402";
   const tanya = { dari: "agen", ke: pintu, teks: "GET" };
-  if (jenis === "tetap") return [tanya, { dari: pintu, ke: "agen", teks: "304" }];
-  if (jenis === "belum-pasti") return [tanya, { dari: pintu, ke: "agen", teks: "503" }];
+  if (jenis === "unchanged") return [tanya, { dari: pintu, ke: "agen", teks: "304" }];
+  if (jenis === "unavailable") return [tanya, { dari: pintu, ke: "agen", teks: "503" }];
   const tagih = [{ ...tanya, ke: "x402", buka: true }, { dari: "x402", ke: "agen", teks: "402", buka: true }];
-  if (jenis !== "dibeli") return [...tagih, { dari: "agen", ke: "agen", teks: "!" }];
+  if (jenis !== "new") return [...tagih, { dari: "agen", ke: "agen", teks: "!" }];
   return [
     ...tagih,
     { dari: "agen", ke: "x402", teks: "PAY", uang: true, buka: true },
@@ -115,7 +116,7 @@ function langkahKejadian(id, jenis) {
 
 function barisCatatan(k) {
   const li = el("li", "", golongan(k.jenis));
-  li.append(el("time", k.jam), el("span", k.pesan));
+  li.append(el("time", new Date(k.jam).toLocaleTimeString("en-GB")), el("span", k.pesan));
   if (status.mode === "testnet" && /^0x[0-9a-f]{64}$/i.test(k.transaksi ?? "")) {
     const tautan = el("a", "view transaction");
     tautan.href = `https://sepolia.basescan.org/tx/${k.transaksi}`;
@@ -171,14 +172,14 @@ function gambarLaporan(laporan) {
   if (kunci === laporanTampil) return;
   const pertama = laporanTampil === null;
   laporanTampil = kunci;
-  const celah = laporan?.celah ?? [];
+  const celah = laporan?.vulnerabilities ?? [];
   $("#daftar-laporan").replaceChildren(...(celah.length === 0
     ? [el("li", laporan ? "No matching vulnerabilities. Press “Add a new vulnerability” in the demo section." : "No report yet. Start the demo so the agent buys its first one.", "kosong")]
     : [...celah].reverse().map((c) => {
       const li = el("li", "", !pertama && !idTampil.has(c.id) ? "masuk" : "");
-      const tingkat = el("span", c.tingkat, "tingkat");
-      tingkat.style.setProperty("--n", TINGKAT[c.tingkat] ?? 1);
-      li.append(tingkat, el("strong", `${c.library} ${c.versi_kamu}`), el("span", `${c.ringkasan} Fix: ${c.perbaikan}.`), el("small", c.id));
+      const tingkat = el("span", c.severity, "tingkat");
+      tingkat.style.setProperty("--n", TINGKAT[c.severity] ?? 1);
+      li.append(tingkat, el("strong", `${c.library} ${c.your_version}`), el("span", `${c.summary} Fix: ${c.fix}.`), el("small", c.id));
       return li;
     })));
   idTampil = new Set(celah.map((c) => c.id));
@@ -198,7 +199,62 @@ function gambar() {
   gambarLaporan(status.delta?.laporan);
 }
 
+// Di hosting tanpa server tetap, keadaan demo dipegang halaman ini dan dikirim di setiap langkah.
+const hosted = { sesi: undefined, berjalan: false, antrean: Promise.resolve() };
+
+/** Langkah dijalankan satu per satu, supaya tidak ada dua jawaban yang saling menimpa keadaan. */
+function langkahHosted(badan) {
+  const janji = hosted.antrean.then(async () => {
+    const res = await fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...badan, sesi: hosted.sesi }),
+    });
+    const hasil = await res.json();
+    if (!res.ok) return { gagal: hasil.error };
+    hosted.sesi = hasil.sesi;
+    status = { ...hasil.status, berjalan: hosted.berjalan };
+    gambar();
+    return hasil;
+  });
+  hosted.antrean = janji.catch(() => {});
+  return janji;
+}
+
+async function putaranHosted() {
+  while (hosted.berjalan) {
+    // Tab yang tidak dilihat tidak perlu memanggil server.
+    if (!document.hidden) {
+      const hasil = await langkahHosted({ aksi: "cek" }).catch(() => ({ gagal: "Can't reach the server." }));
+      if (hasil.gagal) { hosted.berjalan = status.berjalan = false; $("#pesan").textContent = hasil.gagal; gambar(); return; }
+    }
+    await new Promise((ok) => setTimeout(ok, status.jeda));
+  }
+}
+
+async function aksiHosted(jalur, badan) {
+  if (jalur === "mulai" || jalur === "berhenti") {
+    const sudah = hosted.berjalan;
+    hosted.berjalan = status.berjalan = jalur === "mulai";
+    gambar();
+    if (hosted.berjalan && !sudah && !hosted.putaran) hosted.putaran = putaranHosted().finally(() => (hosted.putaran = undefined));
+    return {};
+  }
+  return langkahHosted({ aksi: jalur, ...badan });
+}
+
+async function aksiLokal(jalur, badan) {
+  const res = await fetch(`/api/${jalur}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Delta402": "1" },
+    body: JSON.stringify(badan),
+  });
+  const hasil = await res.json();
+  return res.ok ? hasil : { gagal: hasil.error };
+}
+
 async function muat() {
+  if (status.hosted) return;
   const pesan = $("#pesan");
   try {
     const res = await fetch("/api/status");
@@ -226,13 +282,8 @@ async function jalankan(aksi, tombol) {
   if (jalur === "sumber") badan = { rusak: !status.sumberRusak };
   tombol.disabled = true;
   try {
-    const res = await fetch(`/api/${jalur}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Delta402": "1" },
-      body: JSON.stringify(badan),
-    });
-    const hasil = await res.json();
-    $("#pesan").textContent = !res.ok ? hasil.error
+    const hasil = await (status.hosted ? aksiHosted : aksiLokal)(jalur, badan);
+    $("#pesan").textContent = hasil.gagal ? hasil.gagal
       : hasil.id ? `Added vulnerability ${hasil.id} in ${hasil.library}.` : "";
   } catch {
     $("#pesan").textContent = "Can't reach the server.";
@@ -253,16 +304,7 @@ $("#mulai-demo").addEventListener("click", (e) => {
 
 // ---------- Pasang dan penutup ----------
 
-$("#salin").addEventListener("click", async (e) => {
-  const tombol = e.currentTarget;
-  try {
-    await navigator.clipboard.writeText($(".kode code").textContent);
-    tombol.textContent = "Copied";
-  } catch {
-    tombol.textContent = "Couldn't copy";
-  }
-  setTimeout(() => (tombol.textContent = "Copy code"), 1800);
-});
+pasangSalin();
 
 const tanda = new Tulisan($("#tanda"), { cols: 49, kursor: true });
 const kata = ["DELTA402", "DELTA304"];

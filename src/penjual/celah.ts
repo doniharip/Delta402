@@ -16,15 +16,15 @@ export interface Celah {
 export type Library = [nama: string, versi: string];
 
 export interface Laporan {
-  data_tiruan: true;
-  jumlah_library: number;
-  celah: {
+  sample_data: true;
+  library_count: number;
+  vulnerabilities: {
     id: string;
     library: string;
-    versi_kamu: string;
-    tingkat: Tingkat;
-    ringkasan: string;
-    perbaikan: string;
+    your_version: string;
+    severity: Tingkat;
+    summary: string;
+    fix: string;
   }[];
 }
 
@@ -77,17 +77,17 @@ export class SumberCelahTiruan {
 
 /** Hanya mengambil celah yang benar-benar mengenai versi di daftar. */
 export function buatLaporan(library: readonly Library[], semua: readonly Celah[]): Laporan {
-  const celah = semua.flatMap((c) =>
+  const vulnerabilities = semua.flatMap((c) =>
     library
       .filter(([n, v]) => n === c.library && semver.satisfies(v, c.rentang, { includePrerelease: true }))
-      .map(([, versi_kamu]) => ({
+      .map(([, your_version]) => ({
         id: c.id,
         library: c.library,
-        versi_kamu,
-        tingkat: c.tingkat,
-        ringkasan: c.ringkasan,
-        perbaikan: c.perbaikan,
+        your_version,
+        severity: c.tingkat,
+        summary: c.ringkasan,
+        fix: c.perbaikan,
       })),
   );
-  return { data_tiruan: true, jumlah_library: library.length, celah };
+  return { sample_data: true, library_count: library.length, vulnerabilities };
 }

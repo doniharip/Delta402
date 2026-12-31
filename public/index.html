@@ -24,6 +24,7 @@
     <a class="tautan" href="#cara">How it works</a>
     <a class="tautan" href="#demo">Demo</a>
     <a class="tautan" href="#laporan">Report</a>
+    <a class="tautan" href="/docs">Docs</a>
     <a class="pil" href="#pasang">Add to your API</a>
   </nav>
   <div class="copy">
@@ -100,24 +101,25 @@
   <section class="bagian" id="pasang">
     <h2><span>Three steps in Express.</span> Buyers install nothing.</h2>
     <div class="kode">
-      <button class="pil terang" type="button" id="salin">Copy code</button>
-      <pre tabindex="0" aria-label="Installation code example"><code>import { bayarKalauBaru } from "./src/middleware/index.ts";
+      <button class="pil terang salin" type="button">Copy code</button>
+      <pre tabindex="0" aria-label="Installation code example"><code>import { payOnChange } from "delta402/server";
 
-const price = bayarKalauBaru({
-  rahasia: process.env.LABEL_SECRET!,       <b>// secret, at least 32 random characters</b>
-  kunci: (req) =&gt; String(req.params.id),    <b>// key: versions are tracked per product</b>
-  ambilData: (id) =&gt; getProductPrice(id),   <b>// how to fetch the data</b>
-  hitungDari: (d) =&gt; d.price,               <b>// only this decides what counts as "new"</b>
-  tiap: "10m",                              <b>// refresh at most this often</b>
-  basiSetelah: "30m",                       <b>// answer 503 when data is older than this</b>
-  simpanan: "data/versions.json",           <b>// where versions are saved</b>
+const price = payOnChange({
+  secret: process.env.LABEL_SECRET!,        <b>// at least 32 random characters</b>
+  key: (req) =&gt; String(req.params.id),      <b>// versions are tracked per product</b>
+  fetchData: (id) =&gt; getProductPrice(id),
+  changeOn: (d) =&gt; d.price,                 <b>// only this decides what counts as "new"</b>
+  refreshEvery: "10m",
+  staleAfter: "30m",
+  storage: "data/versions.json",
 });
 
-app.get("/price/:id", price.gerbang);       <b>// 1. gate: answer 304 if nothing changed</b>
+app.get("/price/:id", price.gate);          <b>// 1. answer 304 if nothing changed</b>
 app.use(paymentMiddleware(routes, server)); <b>// 2. plain x402</b>
-app.get("/price/:id", price.kirim);         <b>// 3. send the data and its new label</b></code></pre>
+app.get("/price/:id", price.send);          <b>// 3. send the data and its new label</b></code></pre>
     </div>
     <p class="keterangan">Keep the three steps in this order. Without step 2, the data goes out for free.</p>
+    <div class="baris-tombol"><a class="pil" href="/docs">Read the docs</a><a class="pil garis" href="/docs#client">Client SDK</a><a class="pil garis" href="/docs#mcp">MCP server</a></div>
   </section>
 </main>
 

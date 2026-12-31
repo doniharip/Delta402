@@ -25,7 +25,7 @@ export async function jalankanPenjual(demo: boolean): Promise<string> {
   });
   await nyalakan(app, PORT_PENJUAL);
   const alamat = `http://127.0.0.1:${PORT_PENJUAL}`;
-  console.log(`API penjual   ${alamat}  (mode ${mode})`);
+  console.log(`Seller API    ${alamat}  (mode: ${mode})`);
   return alamat;
 }
 

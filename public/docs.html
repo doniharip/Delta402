@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs - Delta402</title>
+<meta name="description" content="How to use the Delta402 server SDK, client SDK, and MCP server.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cg fill='%23111'%3E%3Ccircle cx='9' cy='3' r='2.4'/%3E%3Ccircle cx='6' cy='9' r='2.4'/%3E%3Ccircle cx='12' cy='9' r='2.4'/%3E%3Ccircle cx='3' cy='15' r='2.4'/%3E%3Ccircle cx='9' cy='15' r='2.4'/%3E%3Ccircle cx='15' cy='15' r='2.4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/gaya.css">
+<script type="module" src="/docs.js"></script>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="merek" href="/">
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="9" cy="3" r="2.4"/><circle cx="6" cy="9" r="2.4"/><circle cx="12" cy="9" r="2.4"/><circle cx="3" cy="15" r="2.4"/><circle cx="9" cy="15" r="2.4"/><circle cx="15" cy="15" r="2.4"/></svg>
+    Delta402
+  </a>
+  <a class="tautan" href="/#cara">How it works</a>
+  <a class="tautan" href="/#demo">Demo</a>
+  <a class="tautan" href="/#laporan">Report</a>
+  <a class="tautan" href="/docs" aria-current="page">Docs</a>
+  <a class="pil" href="/#demo">Try the demo</a>
+</nav>
+
+<main class="docs">
+  <h1><span>Add Delta402.</span> Charge only for new data.</h1>
+  <p class="pembuka">A server SDK for sellers, a client SDK for buyers, and an MCP server for AI assistants.</p>
+  <div class="docs-isi">
+    <nav class="daftar-isi" aria-label="On this page">
+      <a href="#start">Quick start</a>
+      <a href="#how">How it works</a>
+      <a href="#server">Server SDK</a>
+      <a href="#client">Client SDK</a>
+      <a href="#mcp">MCP server</a>
+      <a href="#vercel">Hosting on Vercel</a>
+      <a href="#limits">Current limits</a>
+    </nav>
+    <div>
+    <section id="start">
+      <h2>Quick start</h2>
+      <p>You need Node.js 22.18 or newer. The demo runs in simulation mode: signatures are checked, but no money moves.</p>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="Commands to run the demo"><code>npm install
+npm run demo</code></pre>
+      </div>
+      <p>Open <a href="http://127.0.0.1:4022">http://127.0.0.1:4022</a> and press <strong>Start demo</strong>. A plain x402 agent and a Delta402 agent then buy the same report, so you can compare what they pay.</p>
+    </section>
+
+    <section id="how">
+      <h2>How it works</h2>
+      <p>With each purchase the buyer receives a label, sent as an <code>ETag</code> header. On the next check it sends the label back in <code>If-None-Match</code>. A gate in front of x402 compares the label with the current version of the data.</p>
+      <div class="tabel" tabindex="0"><table><thead><tr><th scope="col">Answer</th><th scope="col">Meaning</th><th scope="col">Charged?</th></tr></thead><tbody>
+<tr><td><code>304</code></td><td>The buyer already has the latest data. The body is empty.</td><td>No</td></tr>
+<tr><td><code>402</code></td><td>There is something new, or the buyer sent no valid label. x402 states the price.</td><td>Not yet</td></tr>
+<tr><td><code>200</code></td><td>Payment settled. The body holds the data and the header holds a new label.</td><td>Yes</td></tr>
+<tr><td><code>503</code></td><td>The data source has been down longer than <code>staleAfter</code>, so the server can't vouch for the data.</td><td>No</td></tr>
+</tbody></table></div>
+      <p>Labels are signed with a secret, so a buyer can't guess one and learn whether the data matches. Buyers need no special software: any x402 client that sends <code>If-None-Match</code> gets the free checks.</p>
+    </section>
+
+    <section id="server">
+      <h2>Server SDK</h2>
+      <p>The packages are not on npm yet. Build them from the repository, then install the file in your project.</p>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="Commands to build and install the SDK"><code>npm run pack
+# then, in your own project:
+npm install /path/to/Delta402/delta402-0.1.0.tgz express @x402/express @x402/evm @x402/core</code></pre>
+      </div>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="Server SDK example"><code>import express from "express";
+import { HTTPFacilitatorClient } from "@x402/core/server";
+import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { paymentMiddleware, x402ResourceServer } from "@x402/express";
+import { payOnChange } from "delta402/server";
+
+const network = "eip155:84532"; <b>// Base Sepolia, a test network</b>
+const facilitator = new HTTPFacilitatorClient({ url: "https://x402.org/facilitator" });
+const server = new x402ResourceServer(facilitator).register(network, new ExactEvmScheme());
+const routes = {
+  "GET /price/:id": {
+    accepts: { scheme: "exact", price: "$0.01", network, payTo: process.env.SELLER_WALLET! },
+  },
+} as const;
+
+const price = payOnChange({
+  secret: process.env.LABEL_SECRET!,
+  key: (req) =&gt; String(req.params.id),
+  fetchData: (id) =&gt; getProductPrice(id), <b>// your own function</b>
+  changeOn: (d) =&gt; d.price,
+  refreshEvery: "10m",
+  staleAfter: "30m",
+  storage: "data/versions.json",
+});
+
+const app = express();
+app.get("/price/:id", price.gate);
+app.use(paymentMiddleware(routes, server));
+app.get("/price/:id", price.send);
+app.listen(3000);</code></pre>
+      </div>
+      <ul>
+<li><strong>Keep that order.</strong> Without the x402 step in the middle, the data goes out for free.</li>
+<li>Answer <code>404</code> for keys that don't exist <strong>before</strong> <code>gate</code>, so nobody pays for nothing.</li>
+<li>Leave timestamps and request IDs out of <code>changeOn</code>. Otherwise every fetch looks new. Sort lists whose order doesn't matter.</li>
+</ul>
+      <h3>Options</h3>
+      <div class="tabel" tabindex="0"><table><thead><tr><th scope="col">Option</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><td><code>secret</code></td><td>Signs the labels. Required, at least 32 random characters.</td></tr>
+<tr><td><code>fetchData(key, signal)</code></td><td>Fetches the latest data. Required. Throw when the source fails.</td></tr>
+<tr><td><code>changeOn(data)</code></td><td>Returns the part that counts as new. Required.</td></tr>
+<tr><td><code>refreshEvery</code></td><td>Shortest time between two fetches of the same key. Required, such as <code>"10m"</code>.</td></tr>
+<tr><td><code>staleAfter</code></td><td>Older data is answered with <code>503</code>. Required.</td></tr>
+<tr><td><code>key(req)</code></td><td>Separates versions per resource. Leave it out when everyone gets the same data.</td></tr>
+<tr><td><code>storage</code></td><td>File for version numbers. Without it, labels die when the server restarts.</td></tr>
+<tr><td><code>stateless</code></td><td>Stores nothing, for serverless hosts. See <a href="#vercel">Vercel</a>.</td></tr>
+<tr><td><code>timeout</code></td><td>Time limit for one fetch. Default <code>"10s"</code>.</td></tr>
+<tr><td><code>maxKeys</code></td><td>Most keys remembered at once. Default 10,000.</td></tr>
+<tr><td><code>onError(error)</code></td><td>Called when a fetch fails. Default: writes to the console.</td></tr>
+</tbody></table></div>
+      <p>The result has <code>gate</code>, <code>send</code>, and <code>forget(key)</code>. Call <code>forget</code> when a resource is deleted.</p>
+    </section>
+
+    <section id="client">
+      <h2>Client SDK</h2>
+      <p>For agents that buy data. It keeps the last label and data for each address, pays when there is something new, and refuses to sign anything above your limits.</p>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="Client SDK example"><code>import { privateKeyToAccount } from "viem/accounts";
+import { Delta402Client, formatUsdc, stateFile } from "delta402/client";
+
+const client = new Delta402Client({
+  ...stateFile("data/agent.json"), <b>// remembers purchases and spending</b>
+  account: privateKeyToAccount(process.env.AGENT_KEY as `0x${string}`),
+  maxPrice: "0.01",
+  dailyLimit: "0.10",
+});
+
+const result = await client.get("https://api.example.com/price/42");
+
+if (result.status === "new") console.log(`Paid ${formatUsdc(result.price)} USDC`, result.data);
+else if (result.status === "unchanged") console.log("Free", result.data);
+else console.warn(result.status, result.message);</code></pre>
+      </div>
+      <div class="tabel" tabindex="0"><table><thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td><code>new</code></td><td>New data in <code>data</code>. <code>price</code> is the confirmed charge in the smallest USDC unit.</td></tr>
+<tr><td><code>unchanged</code></td><td>Nothing changed. <code>data</code> is your saved copy. Free.</td></tr>
+<tr><td><code>unavailable</code></td><td>The seller can't confirm its data. Don't read this as "nothing changed".</td></tr>
+<tr><td><code>refused</code></td><td>The client did not sign: over a limit, or an unknown token.</td></tr>
+<tr><td><code>failed</code></td><td>Network error, rejected payment, or an unexpected answer.</td></tr>
+</tbody></table></div>
+      <h3>Options</h3>
+      <div class="tabel" tabindex="0"><table><thead><tr><th scope="col">Option</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><td><code>account</code></td><td>Wallet that signs payments. Required. Use one that holds only what you are willing to spend.</td></tr>
+<tr><td><code>maxPrice</code></td><td>Most to pay for one purchase, in USDC. Required.</td></tr>
+<tr><td><code>dailyLimit</code></td><td>Most to spend per UTC day, in USDC. Required. Payments with an unknown outcome count too.</td></tr>
+<tr><td><code>network</code>, <code>asset</code></td><td>Default: USDC on Base Sepolia. Any other network needs its own <code>asset</code>, with 6 decimals.</td></tr>
+<tr><td><code>state</code>, <code>onStateChange</code></td><td>Load and save the state yourself instead of using <code>stateFile</code>.</td></tr>
+<tr><td><code>fetch</code></td><td>Replacement for the built-in <code>fetch</code>.</td></tr>
+</tbody></table></div>
+    </section>
+
+    <section id="mcp">
+      <h2>MCP server</h2>
+      <p>Gives an AI assistant such as Claude the client SDK as two tools. Your wallet key stays on your computer, and the assistant can only pay sellers that you list.</p>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="MCP configuration"><code>{
+  "mcpServers": {
+    "delta402": {
+      "command": "node",
+      "args": ["/path/to/Delta402/mcp/src/index.ts"],
+      "env": {
+        "DELTA402_PRIVATE_KEY": "0x...",
+        "DELTA402_ALLOWED_ORIGINS": "https://api.example.com",
+        "DELTA402_MAX_PRICE": "0.01",
+        "DELTA402_DAILY_LIMIT": "0.10"
+      }
+    }
+  }
+}</code></pre>
+      </div>
+      <p>Run <code>npm install</code> in the repository first. This format works for Claude Desktop and most other MCP apps.</p>
+      <div class="tabel" tabindex="0"><table><thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><td><code>get_paid_data</code></td><td>Gets one address. Pays only when the data is new.</td></tr>
+<tr><td><code>get_spending</code></td><td>Shows today's spending, the daily limit, and the saved addresses. Free.</td></tr>
+</tbody></table></div>
+      <div class="tabel" tabindex="0"><table><thead><tr><th scope="col">Setting</th><th scope="col">Default</th></tr></thead><tbody>
+<tr><td><code>DELTA402_PRIVATE_KEY</code></td><td>Required. Use a separate wallet, never your personal one.</td></tr>
+<tr><td><code>DELTA402_ALLOWED_ORIGINS</code></td><td>Required. Sellers the assistant may pay, separated by commas.</td></tr>
+<tr><td><code>DELTA402_MAX_PRICE</code></td><td><code>0.01</code> USDC per purchase</td></tr>
+<tr><td><code>DELTA402_DAILY_LIMIT</code></td><td><code>0.10</code> USDC per UTC day</td></tr>
+<tr><td><code>DELTA402_STATE_FILE</code></td><td><code>.delta402/mcp-state.json</code> in your home folder. Give each app its own file, because apps that share one don't see each other's spending.</td></tr>
+<tr><td><code>DELTA402_NETWORK</code>, <code>DELTA402_ASSET</code></td><td>USDC on Base Sepolia</td></tr>
+</tbody></table></div>
+      <h3>Try it with the demo seller</h3>
+      <p>Start <code>npm run demo</code> and set <code>DELTA402_ALLOWED_ORIGINS</code> to <code>http://127.0.0.1:4021</code>. In simulation mode the key can be any <code>0x</code> followed by 64 hex characters. Then register a list of libraries, which is free:</p>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="Command to register a library list"><code>curl -X POST http://127.0.0.1:4021/register -H "Content-Type: application/json" -d '{"lodash":"4.17.20"}'</code></pre>
+      </div>
+      <p>Ask your assistant to get <code>http://127.0.0.1:4021/watch/ID</code>, using the ID from the answer. The first call costs 0.01 simulated USDC. The next ones are free until you press <strong>Add a new vulnerability</strong> on the demo page.</p>
+    </section>
+
+    <section id="vercel">
+      <h2>Hosting on Vercel</h2>
+      <h3>This site</h3>
+      <p>Import the repository at <a href="https://vercel.com/new">vercel.com/new</a> and press Deploy. The build settings are in <code>vercel.json</code>, and no environment variables are needed. The hosted demo always runs in simulation mode, and each visitor gets their own demo.</p>
+      <h3>Your own API</h3>
+      <p>Serverless hosts have no permanent disk and may run many copies of your code. Use <code>stateless</code> instead of <code>storage</code>, and set the same <code>LABEL_SECRET</code> for every copy:</p>
+      <div class="kode">
+        <button class="pil terang salin" type="button">Copy code</button>
+        <pre tabindex="0" aria-label="Stateless example"><code>const price = payOnChange({
+  secret: process.env.LABEL_SECRET!,
+  key: (req) =&gt; String(req.params.id),
+  fetchData: (id) =&gt; getProductPrice(id),
+  changeOn: (d) =&gt; d.price,
+  refreshEvery: "10m",
+  staleAfter: "30m",
+  stateless: true, <b>// replaces storage</b>
+});</code></pre>
+      </div>
+      <p>One difference: if the data changes and later returns to an old value, a buyer who still holds that value gets <code>304</code>. Their copy is correct, so they aren't charged.</p>
+    </section>
+
+    <section id="limits">
+      <h2>Current limits</h2>
+      <ul>
+<li>A real payment on the test network has not been proven yet. Everything so far was tested in simulation.</li>
+<li>With <code>storage</code>, run a single server process. For several, use <code>stateless</code>.</li>
+<li>The gate handles GET requests that return JSON.</li>
+<li>The vulnerability data in the demo is made up.</li>
+</ul>
+    </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <canvas id="tanda" role="img" aria-label="Delta402"></canvas>
+  <p>Check all you want. Pay when something is new.</p>
+</footer>
+</body>
+</html>

@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import express from "express";
-import { bayarKalauBaru, type OpsiBayarKalauBaru } from "../src/middleware/index.ts";
+import { payOnChange, type PayOnChangeOptions } from "../sdk/src/server.ts";
 import { FacilitatorSimulasi } from "../src/penjual/facilitator-simulasi.ts";
 import {
   beli, folderSementara, JARINGAN, minta, nyalakan, PENJUAL, RAHASIA, tandaTangani,
@@ -17,26 +17,26 @@ interface Kurs {
   jam?: number;
 }
 
-async function siapkan(t: TestContext, ubah: Partial<OpsiBayarKalauBaru<Kurs>> = {}) {
+async function siapkan(t: TestContext, ubah: Partial<PayOnChangeOptions<Kurs>> = {}) {
   const dunia = { data: { usd_idr: 16000 } as Kurs, rusak: false, waktu: 1_000_000, ambil: 0 };
   const fasilitator = new FacilitatorSimulasi(JARINGAN);
-  const kurs = bayarKalauBaru<Kurs>({
-    rahasia: RAHASIA,
-    ambilData: () => {
+  const kurs = payOnChange<Kurs>({
+    secret: RAHASIA,
+    fetchData: () => {
       dunia.ambil++;
       if (dunia.rusak) throw new Error("sumber mati");
       return dunia.data;
     },
-    hitungDari: (d) => d.usd_idr,
-    kunci: (req) => String(req.params.id),
-    tiap: 100,
-    basiSetelah: 1000,
-    saatGagal: () => {},
-    sekarang: () => dunia.waktu,
+    changeOn: (d) => d.usd_idr,
+    key: (req) => String(req.params.id),
+    refreshEvery: 100,
+    staleAfter: 1000,
+    onError: () => {},
+    now: () => dunia.waktu,
     ...ubah,
   });
   const app = express();
-  app.get("/kurs/:id", kurs.gerbang);
+  app.get("/kurs/:id", kurs.gate);
   const accepts = { scheme: "exact", price: "$0.01", network: JARINGAN, payTo: PENJUAL } as const;
   app.use(
     paymentMiddleware(
@@ -44,7 +44,7 @@ async function siapkan(t: TestContext, ubah: Partial<OpsiBayarKalauBaru<Kurs>> =
       new x402ResourceServer(fasilitator).register(JARINGAN, new ExactEvmScheme()),
     ),
   );
-  app.get("/kurs/:id", kurs.kirim);
+  app.get("/kurs/:id", kurs.send);
   app.get("/biasa", (_req, res) => void res.json(dunia.data));
   const url = await nyalakan(t, app);
   return {
@@ -93,7 +93,7 @@ test("hanya jam yang berubah: tetap 304", async (t) => {
 });
 
 test("urutan kolom yang berubah: tetap 304", async (t) => {
-  const s = await siapkan(t, { hitungDari: (d) => d });
+  const s = await siapkan(t, { changeOn: (d) => d });
   s.dunia.data = { usd_idr: 16000, jam: 1 };
   const { etag } = (await beli(s.alamat)).header;
   s.dunia.data = { jam: 1, usd_idr: 16000 };
@@ -184,7 +184,7 @@ test("sumber gagal di antara 402 dan pembayaran: 503, tidak ditagih", async (t) 
 });
 
 test("sumber data yang menggantung dihentikan oleh batas waktu", async (t) => {
-  const s = await siapkan(t, { ambilData: () => new Promise(() => {}), batasWaktu: 50 });
+  const s = await siapkan(t, { fetchData: () => new Promise(() => {}), timeout: 50 });
   assert.equal((await minta(s.alamat)).status, 503);
 });
 
@@ -234,20 +234,20 @@ test("variasi alamat dan HEAD tidak bisa melewati kasir", async (t) => {
 
 test("server dinyalakan ulang: tanda dikenali kalau data sama, mati kalau berubah", async (t) => {
   const simpanan = join(folderSementara(t), "versi.json");
-  const a = await siapkan(t, { simpanan });
+  const a = await siapkan(t, { storage: simpanan });
   const etag = (await beli(a.alamat)).header.etag!;
 
-  const b = await siapkan(t, { simpanan });
+  const b = await siapkan(t, { storage: simpanan });
   assert.equal((await minta(b.alamat, { "If-None-Match": etag })).status, 304);
 
-  const c = await siapkan(t, { simpanan });
+  const c = await siapkan(t, { storage: simpanan });
   c.dunia.data = { usd_idr: 17000 };
   assert.equal((await minta(c.alamat, { "If-None-Match": etag })).status, 402);
 
   for (const rusakkan of [() => rmSync(simpanan), () => writeFileSync(simpanan, "{rusak")]) {
-    const baru = (await beli((await siapkan(t, { simpanan })).alamat)).header.etag!;
+    const baru = (await beli((await siapkan(t, { storage: simpanan })).alamat)).header.etag!;
     rusakkan();
-    const d = await siapkan(t, { simpanan });
+    const d = await siapkan(t, { storage: simpanan });
     assert.equal((await minta(d.alamat, { "If-None-Match": baru })).status, 402);
   }
 });
@@ -255,7 +255,7 @@ test("server dinyalakan ulang: tanda dikenali kalau data sama, mati kalau beruba
 test("versi tidak bisa disimpan: 503, tidak dijual", async (t) => {
   const folder = folderSementara(t);
   writeFileSync(join(folder, "bukan-folder"), "");
-  const s = await siapkan(t, { simpanan: join(folder, "bukan-folder", "versi.json") }).catch(() => null);
+  const s = await siapkan(t, { storage: join(folder, "bukan-folder", "versi.json") }).catch(() => null);
   if (s) assert.equal((await minta(s.alamat)).status, 503);
 });
 
@@ -269,13 +269,30 @@ test("banyak pengecekan bersamaan hanya mengambil data sekali", async (t) => {
 test("kunci yang dilupakan: tanda lamanya mati", async (t) => {
   const s = await siapkan(t);
   const etag = (await beli(s.alamat)).header.etag!;
-  s.kurs.lupakan("a");
+  s.kurs.forget("a");
   assert.equal((await minta(s.alamat, { "If-None-Match": etag })).status, 402);
 });
 
 test("pengaturan yang salah ditolak sejak awal", () => {
-  const dasar = { rahasia: RAHASIA, ambilData: () => 1, hitungDari: (d: number) => d, tiap: "1s", basiSetelah: "5s" };
-  assert.throws(() => bayarKalauBaru({ ...dasar, rahasia: "pendek" }), /rahasia/);
-  assert.throws(() => bayarKalauBaru({ ...dasar, tiap: "1 menit" }), /tiap/);
-  assert.throws(() => bayarKalauBaru({ ...dasar, basiSetelah: "500ms" }), /basiSetelah/);
+  const dasar = { secret: RAHASIA, fetchData: () => 1, changeOn: (d: number) => d, refreshEvery: "1s", staleAfter: "5s" };
+  assert.throws(() => payOnChange({ ...dasar, secret: "pendek" }), /secret/);
+  assert.throws(() => payOnChange({ ...dasar, refreshEvery: "1 menit" }), /refreshEvery/);
+  assert.throws(() => payOnChange({ ...dasar, staleAfter: "500ms" }), /staleAfter/);
+  assert.throws(() => payOnChange({ ...dasar, stateless: true, storage: "x.json" }), /stateless/);
+});
+
+test("stateless: dua server tanpa simpanan mengenali tanda yang sama", async (t) => {
+  const [a, b, lain] = await Promise.all([
+    siapkan(t, { stateless: true }), siapkan(t, { stateless: true }),
+    siapkan(t, { stateless: true, secret: `${RAHASIA}-lain` }),
+  ]);
+  const etag = (await beli(a.alamat)).header.etag!;
+  assert.equal((await minta(b.alamat, { "If-None-Match": etag })).status, 304);
+  assert.equal((await minta(`${b.url}/kurs/b`, { "If-None-Match": etag })).status, 402);
+  assert.equal((await minta(lain.alamat, { "If-None-Match": etag })).status, 402);
+  b.ubahKurs(16050);
+  assert.equal((await minta(b.alamat, { "If-None-Match": etag })).status, 402);
+  // Kembali ke nilai lama: pembeli masih memegang data yang benar, jadi gratis.
+  b.ubahKurs(16000);
+  assert.equal((await minta(b.alamat, { "If-None-Match": etag })).status, 304);
 });

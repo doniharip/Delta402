@@ -1,81 +1,127 @@
 # Delta402
 
-Middleware Express untuk API berbayar [x402](https://docs.x402.org). **Cek sepuasnya. Bayar hanya kalau ada yang baru.**
+Pay-on-change for [x402](https://docs.x402.org) APIs. **Check all you want. Pay only when something is new.**
 
-API x402 biasa menagih setiap kali dipanggil, walaupun datanya sama. Delta402 dipasang di depannya:
+A plain x402 API charges for every call, even when the data is the same. Delta402 sits in front of it:
 
-- **Data belum berubah:** `304`, gratis.
-- **Data sudah berubah:** `402`, bayar, lalu terima data baru.
+- **Nothing changed:** `304`, free.
+- **Something is new:** `402`, pay, then receive the new data.
 
-## Mencoba
+## What's inside
 
-Butuh Node.js 22.18 atau lebih baru.
+| Part | For | Folder |
+|---|---|---|
+| Server SDK `delta402/server` | Sellers with an Express API | `sdk` |
+| Client SDK `delta402/client` | Agents that buy data, with spending limits | `sdk` |
+| MCP server `delta402-mcp` | AI assistants such as Claude | `mcp` |
+| Demo site and docs | Everyone | `public`, `src` |
+
+## Try the demo
+
+You need Node.js 22.18 or newer.
 
 ```sh
 npm install
 npm run demo
 ```
 
-Buka http://127.0.0.1:4022, lalu tekan **Start demo**. Kalau halamannya diam, tekan **Turn on animation**: bawaannya mengikuti setelan animasi komputer. Bawaannya mode simulasi: tanda tangan pembayaran diperiksa, tetapi tidak ada uang atau transaksi blockchain. Data celah keamanannya tiruan.
+Open http://127.0.0.1:4022 and press **Start demo**. If the page doesn't move, press **Turn on animation**: by default it follows your computer's motion setting. The demo runs in simulation mode, so signatures are checked but no money moves. The vulnerability data is made up.
 
-## Memasang di API sendiri
+The full docs are at http://127.0.0.1:4022/docs.
+
+## Server SDK
 
 ```ts
-import { bayarKalauBaru } from "./src/middleware/index.ts";
+import { payOnChange } from "delta402/server";
 
-const harga = bayarKalauBaru({
-  rahasia: process.env.RAHASIA_TANDA!,      // minimal 32 karakter acak
-  kunci: (req) => String(req.params.id),    // versi dihitung per produk
-  ambilData: (id) => ambilHargaProduk(id),
-  hitungDari: (d) => d.harga,               // hanya ini yang menentukan "baru"
-  tiap: "10m",
-  basiSetelah: "30m",
-  simpanan: "data/versi.json",
+const price = payOnChange({
+  secret: process.env.LABEL_SECRET!,        // at least 32 random characters
+  key: (req) => String(req.params.id),      // versions are tracked per product
+  fetchData: (id) => getProductPrice(id),
+  changeOn: (d) => d.price,                 // only this decides what counts as "new"
+  refreshEvery: "10m",
+  staleAfter: "30m",
+  storage: "data/versions.json",            // or `stateless: true` on serverless hosts
 });
 
-app.get("/harga/:id", harga.gerbang);       // 1. jawab 304 kalau belum berubah
-app.use(paymentMiddleware(rute, server));   // 2. x402 biasa
-app.get("/harga/:id", harga.kirim);         // 3. kirim data dan label baru
+app.get("/price/:id", price.gate);          // 1. answer 304 if nothing changed
+app.use(paymentMiddleware(routes, server)); // 2. plain x402
+app.get("/price/:id", price.send);          // 3. send the data and its new label
 ```
 
-- **Urutannya wajib seperti itu.** Tanpa langkah 2, data terkirim gratis.
-- Jawab `404` untuk kunci yang tidak ada **sebelum** `gerbang`, supaya tidak ada yang membayar untuk itu.
-- `tiap` adalah jarak minimal antar pengambilan data. Kalau data terakhir lebih tua dari `basiSetelah`, jawabannya `503` dan tidak ditagih.
-- Hanya untuk satu proses server. Beberapa server sekaligus belum didukung.
+**Keep that order.** Without step 2, the data goes out for free.
 
-## Agen dari terminal
+## Client SDK
 
-Nyalakan `npm run demo` atau `npm run penjual`, lalu:
+```ts
+import { privateKeyToAccount } from "viem/accounts";
+import { Delta402Client, stateFile } from "delta402/client";
+
+const client = new Delta402Client({
+  ...stateFile("data/agent.json"),
+  account: privateKeyToAccount(process.env.AGENT_KEY as `0x${string}`),
+  maxPrice: "0.01",
+  dailyLimit: "0.10",
+});
+
+const result = await client.get("https://api.example.com/price/42");
+// result.status: "new", "unchanged", "unavailable", "refused", or "failed"
+```
+
+## MCP server
+
+```json
+{
+  "mcpServers": {
+    "delta402": {
+      "command": "node",
+      "args": ["/path/to/Delta402/mcp/src/index.ts"],
+      "env": {
+        "DELTA402_PRIVATE_KEY": "0x...",
+        "DELTA402_ALLOWED_ORIGINS": "https://api.example.com"
+      }
+    }
+  }
+}
+```
+
+The assistant gets two tools, `get_paid_data` and `get_spending`. It can only pay the sellers you list, up to 0.01 USDC per purchase and 0.10 USDC per day unless you change that. Use a separate wallet, never your personal one.
+
+## Install the packages
+
+They are not on npm yet. `npm run pack` creates `delta402-0.1.0.tgz` and `delta402-mcp-0.1.0.tgz`, which you can install with `npm install <file>`.
+
+## Host the site on Vercel
+
+Import this repository at [vercel.com/new](https://vercel.com/new) and press Deploy. The build settings are in `vercel.json`, and no environment variables are needed.
+
+The hosted demo always runs in simulation mode. It stores nothing on the server, so each visitor gets their own demo.
+
+## Sample agent in the terminal
+
+Start `npm run demo` or `npm run seller`, then:
 
 ```sh
-npm run agen -- --lock path/ke/package-lock.json --tiap 1h
+npm run agent -- --lock path/to/package-lock.json --every 1h
 ```
 
-Tambahkan `--sekali` untuk mengecek satu kali saja.
+Add `--once` to check a single time. The agent never pays more than `MAX_PRICE` per purchase or `DAILY_LIMIT` per day. Both are set in `.env`.
 
-Agen menolak membayar lebih dari `BATAS_HARGA` per pembelian (bawaan 0,01 USDC) dan `BATAS_HARIAN` per hari. Naikkan `BATAS_HARGA` di `.env` kalau harga penjualnya memang lebih tinggi.
+## Testnet mode
 
-## Mode testnet
+This uses test USDC on Base Sepolia and only works on your own computer.
 
-Memakai USDC uji coba di Base Sepolia.
+1. Copy `.env.example` to `.env`, then fill in `MODE=testnet` and `SELLER_WALLET`.
+2. Run `npm run wallet` to create the agent's wallet.
+3. Send Base Sepolia USDC to the address it prints, from https://faucet.circle.com.
+4. Run `npm run demo`.
 
-1. Salin `.env.example` menjadi `.env`, isi `MODE=testnet` dan `DOMPET_PENJUAL`.
-2. Jalankan `npm run dompet` untuk membuat dompet agen. Jangan pakai dompet pribadi.
-3. Isi alamat yang ditampilkan dengan USDC Base Sepolia dari https://faucet.circle.com.
-4. Jalankan `npm run demo`.
+A real payment on the test network has not been proven yet.
 
-Pembayaran asli di testnet belum pernah diuji sampai berhasil.
-
-## Pengembangan
+## Development
 
 ```sh
-npm test       # semua uji
-npm run cek    # pengecekan tipe
+npm test               # all tests
+npm run check          # type check
+npm run build:vercel   # the build that Vercel runs
 ```
-
-| Folder | Isi |
-|---|---|
-| `src/middleware` | Produk utama |
-| `src/penjual` | API contoh dan facilitator simulasi |
-| `src/agen` | Agen pembeli contoh |
-| `src/dasbor`, `public` | Dashboard pembanding |

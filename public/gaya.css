@@ -41,7 +41,7 @@ button { font: inherit; }
 /* Hero */
 .hero { position: relative; height: 100vh; min-height: 660px; overflow: hidden; }
 #dots { position: absolute; inset: 0; height: 100%; }
-nav {
+nav:not(.daftar-isi) {
   position: relative; z-index: 3; display: flex; justify-content: center; align-items: center;
   gap: clamp(18px, 2.6vw, 40px); padding-top: 36px; font-size: 13.5px;
 }
@@ -154,7 +154,7 @@ footer p { margin-top: 24px; text-align: center; }
 }
 @media (max-width: 760px) {
   .tautan { display: none; }
-  nav { justify-content: space-between; padding: 22px 18px 0; }
+  nav:not(.daftar-isi) { justify-content: space-between; padding: 22px 18px 0; }
   .copy { top: 20%; }
   .logos { gap: 14px 24px; font-size: 13px; }
   .logos .label { width: 100%; justify-content: center; }
@@ -166,3 +166,33 @@ footer p { margin-top: 24px; text-align: center; }
 }
 [data-animasi="mati"] { scroll-behavior: auto; }
 [data-animasi="mati"] :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
+
+/* Halaman docs */
+.docs { max-width: 1240px; margin: 0 auto; padding: clamp(56px, 8vw, 112px) var(--tepi) 0; }
+.docs .pembuka { max-width: 56ch; margin-top: 20px; color: var(--teks); font-size: 18px; }
+.docs-isi { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); margin-top: clamp(40px, 5vw, 72px); }
+.daftar-isi { position: sticky; top: 32px; align-self: start; display: grid; justify-items: start; }
+.daftar-isi a { padding: 6px 0; color: var(--sub); font-size: 15px; text-decoration: none; transition: color .2s; }
+.daftar-isi a:hover, .daftar-isi a[aria-current] { color: var(--ink); }
+.docs section { padding-bottom: clamp(56px, 7vw, 96px); scroll-margin-top: 32px; }
+.docs h2 { font-size: clamp(26px, 2.6vw, 38px); }
+.docs h3 { margin-top: 40px; }
+.docs :is(section > p, section > ul, section > ol) { max-width: 68ch; margin-top: 16px; color: var(--teks); }
+.docs :is(ul, ol) { padding-left: 20px; }
+.docs li + li { margin-top: 8px; }
+.docs a:not(.pil, .daftar-isi a) { color: var(--ink); }
+.docs :is(p, li, td) code { font: 500 .88em ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
+.docs .kode { margin-top: 20px; }
+.docs .kode pre { padding: 24px 28px; }
+.docs .kode .pil { right: 14px; top: 14px; padding: 7px 14px; }
+.tabel { overflow-x: auto; margin-top: 20px; }
+.tabel table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 15px; }
+.tabel :is(th, td) { padding: 12px 20px 12px 0; border-bottom: 1px solid var(--garis); text-align: left; vertical-align: top; }
+.tabel th { color: var(--teks); font-weight: 500; }
+.tabel td { color: var(--teks); }
+.tabel td:first-child { color: var(--ink); }
+@media (max-width: 760px) {
+  .docs-isi { grid-template-columns: minmax(0, 1fr); }
+  .daftar-isi { position: static; grid-template-columns: 1fr 1fr; justify-items: stretch; column-gap: 16px; }
+  .docs .kode pre { padding: 64px 20px 20px; }
+}

@@ -6,7 +6,7 @@ export function bacaPackageLock(path: string): Record<string, string[]> {
   const lock = JSON.parse(readFileSync(path, "utf8")) as {
     packages?: Record<string, { name?: string; version?: string; link?: boolean }>;
   };
-  if (!lock.packages) throw new Error(`${path} bukan package-lock.json versi 2 atau 3.`);
+  if (!lock.packages) throw new Error(`${path} is not a package-lock.json of version 2 or 3.`);
   const hasil = new Map<string, Set<string>>();
   for (const [lokasi, p] of Object.entries(lock.packages)) {
     const posisi = lokasi.lastIndexOf("node_modules/");

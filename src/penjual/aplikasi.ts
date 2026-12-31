@@ -4,8 +4,8 @@ import type { FacilitatorClient } from "@x402/core/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import express, { type ErrorRequestHandler, type Express } from "express";
 import { rateLimit } from "express-rate-limit";
-import { bayarKalauBaru, type Durasi } from "../middleware/index.ts";
-import { buatLaporan, SumberCelahTiruan, type Laporan } from "./celah.ts";
+import { payOnChange, type Duration } from "../../sdk/src/server.ts";
+import { buatLaporan, SumberCelahTiruan, type Laporan, type Library } from "./celah.ts";
 import { MasukanSalah, PenyimpanDaftar, periksaLibrary } from "./daftar.ts";
 
 export interface OpsiPenjual {
@@ -14,36 +14,45 @@ export interface OpsiPenjual {
   dompet: string;
   harga?: string;
   rahasia: string;
-  folderData: string;
-  tiap: Durasi;
-  basiSetelah: Durasi;
-  /** Menyalakan /biasa (x402 tanpa gerbang) dan tombol /demo. Jangan dinyalakan di server publik. */
+  /** Tempat menyimpan daftar library dan nomor versi. Tidak dipakai kalau `daftarTetap` diisi. */
+  folderData?: string;
+  /** Daftar yang sudah ditentukan. Tidak ada yang ditulis ke disk, jadi cocok untuk Vercel. */
+  daftarTetap?: ReadonlyMap<string, Library[]>;
+  tiap: Duration;
+  basiSetelah: Duration;
+  /** Menyalakan /plain (x402 tanpa gerbang) dan tombol /demo. Jangan dinyalakan di server publik. */
   demo?: boolean;
 }
 
 /** Urutan celah dan perubahan ringkasan tidak dianggap sebagai data baru. */
 export const penentuBaru = (d: Laporan): string[] =>
-  d.celah.map((c) => [c.id, c.library, c.versi_kamu, c.tingkat, c.perbaikan].join("|")).sort();
+  d.vulnerabilities.map((c) => [c.id, c.library, c.your_version, c.severity, c.fix].join("|")).sort();
 
 export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCelahTiruan } {
   const sumber = new SumberCelahTiruan();
-  const daftar = new PenyimpanDaftar(join(opsi.folderData, "daftar.json"), (id) => celah.lupakan(id));
+  const { daftarTetap, folderData = "data" } = opsi;
+  const simpanan = daftarTetap
+    ? undefined
+    : new PenyimpanDaftar(join(folderData, "daftar.json"), (id) => celah.forget(id));
+  const daftar = daftarTetap
+    ? { ambil: (id: string) => daftarTetap.get(id) }
+    : simpanan!;
 
   const laporanUntuk = (id: string): Laporan => {
     const library = daftar.ambil(id);
-    if (!library) throw new Error("Daftar tidak ditemukan.");
+    if (!library) throw new Error("List not found.");
     return buatLaporan(library, sumber.ambil());
   };
 
-  const celah = bayarKalauBaru<Laporan>({
-    rahasia: opsi.rahasia,
-    kunci: (req) => String(req.params.id),
-    ambilData: laporanUntuk,
-    tiap: opsi.tiap,
-    basiSetelah: opsi.basiSetelah,
-    hitungDari: penentuBaru,
-    simpanan: join(opsi.folderData, "versi.json"),
-    saatGagal: (e) => console.warn("Pengambilan data gagal:", e instanceof Error ? e.message : e),
+  const celah = payOnChange<Laporan>({
+    secret: opsi.rahasia,
+    key: (req) => String(req.params.id),
+    fetchData: laporanUntuk,
+    refreshEvery: opsi.tiap,
+    staleAfter: opsi.basiSetelah,
+    changeOn: penentuBaru,
+    ...(daftarTetap ? { stateless: true } : { storage: join(folderData, "versi.json") }),
+    onError: (e) => console.warn("Fetching data failed:", e instanceof Error ? e.message : e),
   });
 
   const app = express();
@@ -57,14 +66,15 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
       legacyHeaders: false,
       message: { error: "Too many requests. Try again later." },
     });
-  app.use(["/pantau", "/biasa"], batas(60_000, 300));
-
-  app.post("/daftar", batas(3_600_000, opsi.demo ? 500 : 30), express.json({ limit: "256kb" }), (req, res) => {
-    res.status(201).json({ id: daftar.tambah(periksaLibrary(req.body)) });
-  });
+  if (simpanan) {
+    app.use(["/watch", "/plain"], batas(60_000, 300));
+    app.post("/register", batas(3_600_000, opsi.demo ? 500 : 30), express.json({ limit: "256kb" }), (req, res) => {
+      res.status(201).json({ id: simpanan.tambah(periksaLibrary(req.body)) });
+    });
+  }
 
   // Daftar yang tidak ada dijawab 404 lebih dulu, supaya tidak ada yang membayar untuk itu.
-  app.get(["/pantau/:id", "/biasa/:id"], (req, res, next) => {
+  app.get(["/watch/:id", "/plain/:id"], (req, res, next) => {
     if (daftar.ambil(String(req.params.id))) next();
     else res.status(404).json({ error: "List not found. Register your libraries again." });
   });
@@ -80,20 +90,20 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
     mimeType: "application/json",
   });
 
-  app.get("/pantau/:id", celah.gerbang);
+  app.get("/watch/:id", celah.gate);
   app.use(
     paymentMiddleware(
       {
-        "GET /pantau/:id": jual("Laporan celah keamanan, dibayar hanya kalau ada yang baru"),
-        ...(opsi.demo ? { "GET /biasa/:id": jual("Laporan celah keamanan, x402 biasa") } : {}),
+        "GET /watch/:id": jual("Vulnerability report, paid only when something is new"),
+        ...(opsi.demo ? { "GET /plain/:id": jual("Vulnerability report, plain x402") } : {}),
       },
       new x402ResourceServer(opsi.facilitator).register(opsi.jaringan, new ExactEvmScheme()),
     ),
   );
-  app.get("/pantau/:id", celah.kirim);
+  app.get("/watch/:id", celah.send);
 
   if (opsi.demo) {
-    app.get("/biasa/:id", (req, res) => {
+    app.get("/plain/:id", (req, res) => {
       let laporan: Laporan;
       try {
         laporan = laporanUntuk(String(req.params.id));
@@ -103,11 +113,11 @@ export function buatPenjual(opsi: OpsiPenjual): { app: Express; sumber: SumberCe
       }
       res.json(laporan);
     });
-    app.post("/demo/celah-baru", express.json(), (req, res) => {
+    app.post("/demo/new-vulnerability", express.json(), (req, res) => {
       const library: unknown = req.body?.library;
       res.json(sumber.munculkan(typeof library === "string" ? library : undefined));
     });
-    app.post("/demo/sumber", express.json(), (req, res) => {
+    app.post("/demo/source", express.json(), (req, res) => {
       sumber.rusak = req.body?.rusak === true;
       res.json({ rusak: sumber.rusak });
     });

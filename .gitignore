@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 # Delta402: nomor versi, daftar library, dan catatan agen
 /data/
 !.env.example
+
+# Hasil build Vercel
+/.vercel/

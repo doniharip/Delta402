@@ -1,7 +1,7 @@
 import { privateKeyToAccount } from "viem/accounts";
 import { buatDasbor } from "./dasbor/aplikasi.ts";
 import { nyalakan } from "./nyalakan.ts";
-import { bacaMode, batasHarga, batasHarian, JARINGAN, kunciAgen, PORT_DASBOR, USDC } from "./pengaturan.ts";
+import { bacaMode, batasHarga, batasHarian, JARINGAN, kunciAgen, PORT_DASBOR } from "./pengaturan.ts";
 import { jalankanPenjual } from "./penjual/jalankan.ts";
 
 try {
@@ -10,7 +10,6 @@ try {
     akun: privateKeyToAccount(kunciAgen(mode)),
     penjual: await jalankanPenjual(true),
     jaringan: JARINGAN,
-    token: USDC,
     batasHarga: batasHarga(),
     batasHarian: batasHarian(mode),
     mode,
