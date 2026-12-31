@@ -1,5 +1,5 @@
 // Papan LED yang memperlihatkan permintaan berjalan dari agen sampai API dan kembali lagi.
-import { Bidang, halus, hash, pasang, polaTeks, gerak } from "./titik.js";
+import { Bidang, halus, hash, pasang, polaTeks } from "./titik.js";
 
 const IKON = {
   agen: ["....#....", ".#######.", ".#.....#.", ".#.#.#.#.", ".#.....#.", ".#.###.#.", ".#######.", "...#.#...", "..##.##.."],
@@ -31,8 +31,8 @@ export class Alur {
   mainkan(langkah, { lama, diam, saatLangkah, saatSelesai }) {
     this.#langkah = langkah;
     this.#opsi = { lama, diam, saatLangkah, saatSelesai };
-    this.#n = gerak.mati ? langkah.length - 1 : 0;
-    this.#t = gerak.mati ? lama : 0;
+    this.#n = 0;
+    this.#t = 0;
     saatLangkah?.(this.#n);
     this.#minta();
   }
@@ -54,13 +54,13 @@ export class Alur {
   #gambar(ctx, now) {
     const dt = Math.min(0.25, Math.max(0, now - this.#lalu));
     this.#lalu = now;
-    if (!gerak.mati) this.#maju(dt);
+    this.#maju(dt);
     const l = this.#langkah[this.#n], b = this.#bidang, tick = Math.floor(now * 14);
     const kolom = (nama) => this.#kolom(nama);
     b.kosongkan();
 
     const target = l?.buka ? 1 : 0;
-    this.#buka = gerak.mati ? target : this.#buka + (target - this.#buka) * Math.min(1, dt * 9);
+    this.#buka += (target - this.#buka) * Math.min(1, dt * 9);
 
     const nama = Object.keys(this.#stasiun);
     for (let i = kolom(nama[0]) + 7; i < kolom(nama.at(-1)) - 6; i += 2) b.isi(i, TENGAH, 0.26);
@@ -98,7 +98,7 @@ export class Alur {
       }
       const pola = polaTeks(l.teks ?? ""), lebar = pola[0].length;
       const kiri = Math.max(0, Math.min(b.cols - lebar, Math.round(x - lebar / 2)));
-      const muncul = gerak.mati ? 1 : halus(0, 0.25, this.#t / this.#opsi.lama) * 1.01;
+      const muncul = halus(0, 0.25, this.#t / this.#opsi.lama) * 1.01;
       pola.forEach((baris, j) => {
         for (let i = 0; i < lebar; i++) if (baris[i] === "1" && hash(i, j) < muncul) b.isi(kiri + i, j, 1, l.uang ? 1 : 0);
       });

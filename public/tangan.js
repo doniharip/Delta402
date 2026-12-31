@@ -1,5 +1,5 @@
 // Dua tangan yang saling meraih, digambar sebagai titik LED di atas canvas.
-import { hash, halus, jariJari, pasang, gerak, TINTA } from "./titik.js";
+import { hash, halus, jariJari, pasang, TINTA } from "./titik.js";
 
 const GAMBAR = "https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261030_025250_100df7b8-31fd-4614-aa4a-c1b7d5b6b273.png&w=1600&q=85";
 const POTONGAN = { LA: [0, .06, .47, .4], RA: [.53, .06, .47, .4], LB: [0, .55, .47, .4], RB: [.53, .55, .47, .4] };
@@ -121,7 +121,7 @@ export function tangan(canvas) {
   let awal;
   const minta = pasang(canvas, (ctx, now, W, H) => {
     awal ??= now;
-    return render(ctx, gerak.mati ? 0 : now - awal, W, H);
+    return render(ctx, now - awal, W, H);
   }, ukur);
   window.__render = (t) => render(canvas.getContext("2d"), t, canvas.clientWidth, canvas.clientHeight);
 

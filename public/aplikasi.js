@@ -1,7 +1,7 @@
 import { Alur } from "./alur.js";
 import { tangan } from "./tangan.js";
 import { pasangSalin } from "./salin.js";
-import { gerak, Tulisan } from "./titik.js";
+import { Tulisan } from "./titik.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, teks = "", kelas = "") => Object.assign(document.createElement(tag), { textContent: teks, className: kelas });
@@ -32,7 +32,6 @@ const ADEGAN = {
 const POSISI = { agen: 0, gerbang: 0.36, x402: 0.68, api: 1 };
 const alur = new Alur($("#alur"), POSISI, $("#cara .nama-stasiun"));
 let dipilih = false;
-let adeganAktif = "baru";
 
 $("#adegan").replaceChildren(...Object.entries(ADEGAN).map(([nama, langkah]) => {
   const ol = el("ol");
@@ -46,7 +45,6 @@ $("#adegan").replaceChildren(...Object.entries(ADEGAN).map(([nama, langkah]) => 
 }));
 
 function putar(nama) {
-  adeganAktif = nama;
   let daftar;
   for (const ol of document.querySelectorAll("#adegan ol")) {
     ol.hidden = ol.dataset.nama !== nama;
@@ -68,22 +66,13 @@ function putar(nama) {
   });
 }
 
-function aturTombolAnimasi() {
-  $("#animasi").textContent = gerak.mati ? "Turn on animation" : "Turn off animation";
-}
-$("#animasi").addEventListener("click", () => gerak.atur(gerak.mati));
-gerak.saatBerubah(() => {
-  aturTombolAnimasi();
-  putar(adeganAktif);
-});
-aturTombolAnimasi();
 $(".pilihan").addEventListener("click", (e) => {
   const b = e.target.closest("[data-adegan]");
   if (!b) return;
   dipilih = true;
   putar(b.dataset.adegan);
 });
-putar(adeganAktif);
+putar("baru");
 
 // ---------- Demo langsung ----------
 
@@ -310,7 +299,7 @@ const tanda = new Tulisan($("#tanda"), { cols: 49, kursor: true });
 const kata = ["DELTA402", "DELTA304"];
 tanda.tulis(kata[0]);
 let giliran = 0;
-setInterval(() => { if (!document.hidden && !gerak.mati) tanda.tulis(kata[++giliran % 2]); }, 5000);
+setInterval(() => { if (!document.hidden) tanda.tulis(kata[++giliran % 2]); }, 5000);
 
 muat();
 setInterval(muat, 1000);

@@ -25,7 +25,7 @@ npm install
 npm run demo
 ```
 
-Open http://127.0.0.1:4022 and press **Start demo**. If the page doesn't move, press **Turn on animation**: by default it follows your computer's motion setting. The demo runs in simulation mode, so signatures are checked but no money moves. The vulnerability data is made up.
+Open http://127.0.0.1:4022 and press **Start demo**. The demo runs in simulation mode, so signatures are checked but no money moves. The vulnerability data is made up.
 
 The full docs are at http://127.0.0.1:4022/docs.
 

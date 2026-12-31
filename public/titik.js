@@ -5,28 +5,6 @@ const PADAM = "#e0e0db";
 /** Warna hanya dipakai saat ada uang berpindah. */
 const PELANGI = ["#f0a800", "#19b85c", "#1ba4e0", "#7b57f5", "#ec3fb8", "#f58a2c"];
 
-const sistem = matchMedia("(prefers-reduced-motion: reduce)");
-const pendengar = new Set();
-let pilihan = null;
-try { pilihan = localStorage.getItem("animasi"); } catch { /* penyimpanan browser diblokir */ }
-
-/** Animasi mengikuti setelan komputer, kecuali pengunjung memilih sendiri lewat tombol. */
-export const gerak = {
-  get mati() { return pilihan ? pilihan === "mati" : sistem.matches; },
-  atur(nyala) {
-    pilihan = nyala ? "nyala" : "mati";
-    try { localStorage.setItem("animasi", pilihan); } catch { /* pilihan hanya berlaku sampai halaman ditutup */ }
-    kabarkan();
-  },
-  saatBerubah(f) { pendengar.add(f); },
-};
-function kabarkan() {
-  document.documentElement.dataset.animasi = gerak.mati ? "mati" : "nyala";
-  pendengar.forEach((f) => f());
-}
-sistem.addEventListener("change", kabarkan);
-kabarkan();
-
 export const hash = (a, b) => {
   const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -56,7 +34,7 @@ export function pasang(canvas, gambar, saatUkur) {
     id = 0;
     if (!W) return;
     const lanjut = gambar(ctx, now / 1000, W, H);
-    if (lanjut && terlihat && !gerak.mati) minta();
+    if (lanjut && terlihat) minta();
   };
   const minta = () => { id ||= requestAnimationFrame(bingkai); };
   const ukur = () => {
@@ -72,7 +50,6 @@ export function pasang(canvas, gambar, saatUkur) {
   };
   new ResizeObserver(ukur).observe(canvas);
   new IntersectionObserver(([e]) => { terlihat = e.isIntersecting; if (terlihat) minta(); }).observe(canvas);
-  gerak.saatBerubah(minta);
   return minta;
 }
 
@@ -167,7 +144,7 @@ export class Tulisan {
   }
 
   #gambar(ctx, t) {
-    const umur = gerak.mati ? 99 : t - this.#mulai;
+    const umur = t - this.#mulai;
     const m = halus(0, 0.7, umur) * 1.01;
     const pudar = halus(1.1, 2.2, umur) * 1.01;
     const b = this.#bidang;
